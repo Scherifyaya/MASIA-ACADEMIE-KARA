@@ -8,8 +8,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.view.Gravity
-import android.view.View
 import android.widget.*
+import android.widget.FrameLayout
 
 class MainActivity : Activity() {
 
@@ -71,48 +71,115 @@ class MainActivity : Activity() {
         }
 
         val scroll = ScrollView(this)
+
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(20))
         }
 
+        // EN-TÊTE AVEC LOGO ROND
+
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(18), dp(12), dp(18))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(12), dp(4), dp(20))
+        }
+
+        val logoCircle = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(34, 34, 34))
+                setStroke(dp(3), yellow)
+            }
+            clipToOutline = true
         }
 
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.masia_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
 
-        header.addView(logo, LinearLayout.LayoutParams(dp(190), dp(190)))
-        header.addView(text("MASIA ACADÉMIE KARA", 23f, yellow, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(5))
-        })
-        header.addView(text("RIGUEUR • SOUMISSION", 13f, white, true).apply {
-            gravity = Gravity.CENTER
-        })
-        header.addView(text("LA RAGE DE LA VICTOIRE !", 13f, magenta, true).apply {
-            gravity = Gravity.CENTER
+        logoCircle.addView(
+            logo,
+            FrameLayout.LayoutParams(
+                -1, -1, Gravity.CENTER
+            )
+        )
+
+        header.addView(
+            logoCircle,
+            LinearLayout.LayoutParams(dp(100), dp(100))
+        )
+
+        val identity = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(13), 0, 0, 0)
+        }
+
+        identity.addView(text(
+            "MASIA ACADÉMIE",
+            20f, yellow, true
+        ))
+
+        identity.addView(text(
+            "KARA • TOGO",
+            15f, white, true
+        ).apply {
             setPadding(0, dp(5), 0, 0)
         })
 
+        identity.addView(text(
+            "DEPUIS 2018",
+            11f, magenta, true
+        ).apply {
+            setPadding(0, dp(5), 0, 0)
+        })
+
+        header.addView(
+            identity,
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+
         content.addView(header)
 
-        val welcome = section(
-            "BIENVENUE À MASIA FC",
-            "Depuis 2018, nous formons les jeunes talents du football à Kara, au Togo."
-        )
-        content.addView(welcome, LinearLayout.LayoutParams(
-            -1, -2
-        ).apply { bottomMargin = dp(16) })
+        // MESSAGE DE BIENVENUE
 
-        content.addView(text("DÉCOUVREZ NOTRE ACADÉMIE", 17f, yellow, true).apply {
+        val welcome = section(
+            "BIENVENUE DANS NOTRE ACADÉMIE",
+            "Nous sommes heureux de vous accueillir dans l'espace officiel de MASIA ACADÉMIE KARA."
+        )
+
+        welcome.addView(text(
+            "Découvrez notre histoire, nos équipes, nos activités et nos exploits. Bonne visite à toutes et à tous !",
+            13f, white
+        ).apply {
+            setPadding(0, dp(10), 0, 0)
+        })
+
+        welcome.addView(text(
+            "ENSEMBLE, FORMONS LES TALENTS DE DEMAIN ! ⚽",
+            12f, magenta, true
+        ).apply {
+            setPadding(0, dp(13), 0, 0)
+        })
+
+        content.addView(
+            welcome,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(20)
+            }
+        )
+
+        content.addView(text(
+            "DÉCOUVREZ NOTRE ACADÉMIE",
+            17f, yellow, true
+        ).apply {
             setPadding(dp(4), dp(8), 0, dp(12))
         })
+
+        // RUBRIQUES
 
         val items = listOf(
             "🏆  PALMARÈS" to "Nos trophées et nos distinctions",
@@ -125,13 +192,24 @@ class MainActivity : Activity() {
 
         items.forEach { item ->
             val card = section(item.first, item.second)
+
             card.setOnClickListener {
-                Toast.makeText(this, item.first + " — rubrique en préparation", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this,
+                    item.first + " — rubrique en préparation",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
-            content.addView(card, LinearLayout.LayoutParams(
-                -1, -2
-            ).apply { bottomMargin = dp(11) })
+
+            content.addView(
+                card,
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(11)
+                }
+            )
         }
+
+        // TIKTOK
 
         val tikTok = Button(this).apply {
             text = "NOTRE CHAÎNE TIKTOK"
@@ -139,26 +217,47 @@ class MainActivity : Activity() {
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             background = shape(yellow, 16)
+
             setOnClickListener {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.tiktok.com/@popchakk2paris1")))
+                startActivity(
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://www.tiktok.com/@popchakk2paris1")
+                    )
+                )
             }
         }
 
-        content.addView(tikTok, LinearLayout.LayoutParams(
-            -1, dp(54)
-        ).apply {
-            topMargin = dp(12)
-            bottomMargin = dp(12)
-        })
+        content.addView(
+            tikTok,
+            LinearLayout.LayoutParams(-1, dp(54)).apply {
+                topMargin = dp(12)
+                bottomMargin = dp(12)
+            }
+        )
 
-        val contact = text("KARA • TOGO\nContact : +228 70 59 25 29", 14f, white, true).apply {
+        // CONTACT
+
+        val contact = text(
+            "KARA • TOGO\nContact : +228 70 59 25 29",
+            14f, white, true
+        ).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, dp(18))
+
             setOnClickListener {
-                startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:+22870592529")))
+                startActivity(
+                    Intent(
+                        Intent.ACTION_DIAL,
+                        Uri.parse("tel:+22870592529")
+                    )
+                )
             }
         }
+
         content.addView(contact)
+
+        // COPYRIGHT
 
         content.addView(text(
             "© 2018–2026 MASIA FC • Tous droits réservés",
@@ -170,6 +269,8 @@ class MainActivity : Activity() {
 
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        // BANDEAU DÉFILANT
 
         val ticker = TextView(this).apply {
             text = "   MASIA FC 2018  •  KARA – TOGO  •  CONTACT : +228 70 59 25 29  •  TIKTOK : @popchakk2paris1  •  @masiafc2281     "
@@ -185,6 +286,7 @@ class MainActivity : Activity() {
         }
 
         root.addView(ticker, LinearLayout.LayoutParams(-1, dp(42)))
+
         setContentView(root)
     }
 }
