@@ -1,0 +1,399 @@
+package com.masia.academiekara
+
+import android.app.Activity
+import android.os.Bundle
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.text.InputType
+import android.text.method.PasswordTransformationMethod
+import android.text.method.HideReturnsTransformationMethod
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+import kotlin.concurrent.thread
+
+class AdminActivity : Activity() {
+
+    private val yellow = Color.rgb(255, 214, 0)
+    private val black = Color.rgb(13, 14, 17)
+    private val panel = Color.rgb(29, 31, 36)
+    private val white = Color.WHITE
+    private val muted = Color.rgb(175, 179, 188)
+
+    private var session: SupabaseAuth.Session? = null
+    private lateinit var page: LinearLayout
+    private lateinit var emailInput: EditText
+    private lateinit var passwordInput: EditText
+    private lateinit var statusText: TextView
+    private lateinit var loginButton: Button
+
+    private fun dp(v: Int) =
+        (v * resources.displayMetrics.density).toInt()
+
+    private fun shape(color: Int, radius: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+    }
+
+    private fun text(
+        value: String,
+        size: Float,
+        color: Int,
+        bold: Boolean = false
+    ): TextView {
+        return TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+        }
+    }
+
+    private fun space(height: Int) {
+        page.addView(View(this), LinearLayout.LayoutParams(1, dp(height)))
+    }
+
+    private fun addButton(
+        title: String,
+        action: () -> Unit
+    ): Button {
+        val button = Button(this).apply {
+            text = title
+            textSize = 14f
+            isAllCaps = false
+            setTextColor(black)
+            typeface = Typeface.DEFAULT_BOLD
+            background = shape(yellow, 15)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setOnClickListener { action() }
+        }
+
+        page.addView(button, LinearLayout.LayoutParams(-1, dp(53)).apply {
+            bottomMargin = dp(12)
+        })
+
+        return button
+    }
+
+    private fun addField(
+        title: String,
+        hint: String,
+        password: Boolean = false
+    ): EditText {
+        page.addView(text(title, 13f, white, true))
+        space(7)
+
+        val field = EditText(this).apply {
+            this.hint = hint
+            textSize = 15f
+            setTextColor(white)
+            setHintTextColor(muted)
+            setPadding(dp(15), dp(13), dp(15), dp(13))
+            background = shape(Color.rgb(38, 40, 46), 13)
+            inputType = if (password) {
+                InputType.TYPE_CLASS_TEXT or
+                    InputType.TYPE_TEXT_VARIATION_PASSWORD
+            } else {
+                InputType.TYPE_CLASS_TEXT or
+                    InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            }
+
+            if (password) {
+                transformationMethod = PasswordTransformationMethod.getInstance()
+            }
+
+            if (password) {
+                setSingleLine(true)
+            }
+        }
+
+        page.addView(field, LinearLayout.LayoutParams(-1, dp(54)))
+        space(17)
+        return field
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = black
+        window.navigationBarColor = black
+        showLogin()
+    }
+
+    private fun preparePage() {
+        page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(25), dp(22), dp(30))
+            setBackgroundColor(black)
+        }
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(black)
+            addView(page)
+        }
+
+        setContentView(scroll)
+    }
+
+    private fun addBrand() {
+        val logo = TextView(this).apply {
+            text = "M"
+            textSize = 30f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(black)
+            background = shape(yellow, 50)
+        }
+
+        page.addView(logo, LinearLayout.LayoutParams(dp(66), dp(66)))
+        space(17)
+
+        page.addView(text("MASIA ACADÉMIE KARA", 22f, yellow, true))
+        space(5)
+        page.addView(text("ESPACE ADMINISTRATEUR", 11f, muted, true))
+        space(25)
+    }
+
+    private fun showLogin() {
+        preparePage()
+        addBrand()
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(17), dp(19), dp(17), dp(19))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    Color.rgb(68, 55, 17),
+                    Color.rgb(35, 32, 25),
+                    panel
+                )
+            ).apply {
+                cornerRadius = dp(20).toFloat()
+            }
+        }
+
+        hero.addView(text("🔐  ACCÈS SÉCURISÉ", 12f, yellow, true))
+        hero.addView(text(
+            "Bienvenue dans votre espace de gestion.",
+            18f, white, true
+        ).apply {
+            setPadding(0, dp(12), 0, dp(7))
+        })
+        hero.addView(text(
+            "Connectez-vous avec votre compte administrateur MASIA.",
+            12f, muted
+        ))
+
+        page.addView(hero)
+        space(25)
+
+        page.addView(text("Connexion", 21f, white, true))
+        space(6)
+        page.addView(text(
+            "Veuillez saisir vos identifiants.",
+            12f, muted
+        ))
+        space(22)
+
+        emailInput = addField(
+            "Adresse e-mail",
+            "Votre adresse e-mail"
+        )
+
+        passwordInput = addField(
+            "Mot de passe",
+            "Votre mot de passe",
+            true
+        )
+
+        val showPassword = CheckBox(this).apply {
+            text = "Afficher le mot de passe"
+            textSize = 12f
+            setTextColor(muted)
+            buttonTintList = android.content.res.ColorStateList.valueOf(yellow)
+
+            setOnCheckedChangeListener { _, checked ->
+                val cursor = passwordInput.selectionStart
+                passwordInput.transformationMethod =
+                    if (checked) {
+                        HideReturnsTransformationMethod.getInstance()
+                    } else {
+                        PasswordTransformationMethod.getInstance()
+                    }
+                passwordInput.setSelection(
+                    cursor.coerceAtMost(passwordInput.text.length)
+                )
+            }
+        }
+
+        page.addView(showPassword)
+        space(15)
+
+        statusText = text("", 12f, Color.rgb(255, 120, 100))
+        page.addView(statusText)
+        space(12)
+
+        loginButton = addButton("SE CONNECTER") {
+            authenticate()
+        }
+
+        page.addView(text(
+            "Accès réservé aux responsables autorisés de MASIA FC.",
+            11f, muted
+        ).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(18), 0, dp(8))
+        })
+    }
+
+    private fun authenticate() {
+        val email = emailInput.text.toString().trim()
+        val password = passwordInput.text.toString()
+
+        if (email.isBlank() || password.isBlank()) {
+            statusText.text = "Veuillez remplir les deux champs."
+            return
+        }
+
+        loginButton.isEnabled = false
+        loginButton.text = "CONNEXION EN COURS..."
+        statusText.setTextColor(yellow)
+        statusText.text = "Vérification sécurisée auprès de Supabase..."
+
+        thread {
+            try {
+                val result = SupabaseAuth.login(email, password)
+
+                runOnUiThread {
+                    session = result
+                    showDashboard()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    loginButton.isEnabled = true
+                    loginButton.text = "SE CONNECTER"
+                    statusText.setTextColor(Color.rgb(255, 120, 100))
+                    statusText.text =
+                        e.message ?: "Une erreur est survenue."
+                }
+            }
+        }
+    }
+
+    private fun addDashboardCard(
+        icon: String,
+        title: String,
+        description: String
+    ) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(15), dp(15), dp(15), dp(15))
+            background = shape(panel, 16)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                Toast.makeText(
+                    this@AdminActivity,
+                    "Le module $title sera connecté à Supabase dans la prochaine étape.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+        card.addView(text(icon, 25f, yellow, true))
+
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), 0, 0, 0)
+        }
+
+        details.addView(text(title, 15f, white, true))
+        details.addView(text(description, 11f, muted))
+
+        card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+        card.addView(text("›", 25f, yellow, true))
+
+        page.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(11)
+        })
+    }
+
+    private fun showDashboard() {
+        preparePage()
+        addBrand()
+
+        val currentSession = session ?: run {
+            showLogin()
+            return
+        }
+
+        page.addView(text("TABLEAU DE BORD", 22f, white, true))
+        space(7)
+
+        page.addView(text(
+            "Bienvenue, administrateur MASIA.",
+            13f, muted
+        ))
+        space(20)
+
+        val roleBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(17), dp(16), dp(17), dp(16))
+            background = shape(Color.rgb(53, 46, 22), 16)
+        }
+
+        roleBox.addView(text("SESSION ADMINISTRATEUR ACTIVE", 11f, yellow, true))
+        roleBox.addView(text(
+            currentSession.role,
+            20f, white, true
+        ).apply {
+            setPadding(0, dp(7), 0, 0)
+        })
+
+        page.addView(roleBox)
+        space(23)
+
+        page.addView(text("GESTION DE L'ACADÉMIE", 16f, yellow, true))
+        space(15)
+
+        addDashboardCard("📰", "Actualités", "Publier et gérer les annonces")
+        addDashboardCard("📸", "Photos", "Gérer les albums et les images")
+        addDashboardCard("🎬", "Vidéos", "Gérer les vidéos de l'académie")
+        addDashboardCard("⚽", "Équipes", "Gérer les catégories sportives")
+        addDashboardCard("👥", "Joueurs", "Gérer les fiches des joueurs")
+        addDashboardCard("🏆", "Palmarès", "Gérer les trophées et distinctions")
+        addDashboardCard("📋", "Staff technique", "Gérer les éducateurs")
+        addDashboardCard("🔗", "Liens utiles", "Gérer les liens de l'académie")
+
+        space(15)
+
+        addButton("SE DÉCONNECTER") {
+            val token = session?.accessToken
+            session = null
+
+            if (token != null) {
+                thread {
+                    try {
+                        SupabaseAuth.logout(token)
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+
+            showLogin()
+        }
+
+        page.addView(text(
+            "MASIA FC • KARA – TOGO\n© 2018–2026",
+            11f, muted
+        ).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(15), 0, dp(10))
+        })
+    }
+}

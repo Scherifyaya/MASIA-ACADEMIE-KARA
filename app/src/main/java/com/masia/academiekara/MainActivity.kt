@@ -288,11 +288,7 @@ class MainActivity : Activity() {
             openUrl("https://www.tiktok.com/@popchakk2paris1")
         }
         addCard("🔐", "Espace administrateur", "Accès réservé aux responsables de l'académie") {
-            Toast.makeText(
-                this,
-                "L'authentification sécurisée sera ajoutée à l'étape suivante.",
-                Toast.LENGTH_LONG
-            ).show()
+            startActivity(Intent(this, AdminActivity::class.java))
         }
         addSpace(content, 12)
         content.addView(label(
