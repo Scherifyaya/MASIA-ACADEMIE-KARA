@@ -28,4 +28,4 @@ jobs:
             --project-ref zbdksakubwbypjfktxhk \
             --password "$SUPABASE_DB_PASSWORD"
 
-          supabase db push --linked
+          supabase db push --linked --yes
