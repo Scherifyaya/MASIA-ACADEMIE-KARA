@@ -15,61 +15,29 @@ object SupabaseMedia {
     private const val API_KEY =
         "sb_publishable_QtuQ2H57Co20LZDlNOYp6g_aYem5GRn"
 
-    fun upload(
+    private const val MAX_IMAGE_SIZE = 20L * 1024 * 1024
+    private const val MAX_MEDIA_SIZE = 100L * 1024 * 1024
+
+    private fun uploadStorageFile(
         context: Context,
         uri: Uri,
-        title: String,
-        description: String,
-        mediaType: String,
-        accessToken: String
+        mimeType: String,
+        fileName: String,
+        accessToken: String,
+        maxSize: Long
     ) {
         val resolver = context.contentResolver
-        val mimeType = resolver.getType(uri)
-            ?: throw Exception("Type de fichier inconnu.")
 
-        val allowed = if (mediaType == "PHOTO") {
-            mimeType in listOf(
-                "image/jpeg",
-                "image/png",
-                "image/webp",
-                "image/gif"
-            )
-        } else {
-            mimeType in listOf(
-                "video/mp4",
-                "video/webm",
-                "video/quicktime"
+        val fileSize = resolver.openAssetFileDescriptor(uri, "r")?.use {
+            it.length
+        } ?: -1L
+
+        if (fileSize > maxSize) {
+            throw Exception(
+                "Fichier trop volumineux. Maximum : ${maxSize / 1024 / 1024} Mo."
             )
         }
 
-        if (!allowed) {
-            throw Exception("Format de fichier non accepté.")
-        }
-
-        val bytes = resolver.openInputStream(uri)?.use {
-            it.readBytes()
-        } ?: throw Exception("Impossible de lire le fichier.")
-
-        if (bytes.isEmpty()) {
-            throw Exception("Le fichier est vide.")
-        }
-
-        if (bytes.size > 100 * 1024 * 1024) {
-            throw Exception("Fichier trop volumineux. Maximum : 100 Mo.")
-        }
-
-        val extension = when (mimeType) {
-            "image/jpeg" -> "jpg"
-            "image/png" -> "png"
-            "image/webp" -> "webp"
-            "image/gif" -> "gif"
-            "video/mp4" -> "mp4"
-            "video/webm" -> "webm"
-            "video/quicktime" -> "mov"
-            else -> throw Exception("Extension non acceptée.")
-        }
-
-        val fileName = "${UUID.randomUUID()}.$extension"
         val uploadUrl =
             "$BASE_URL/storage/v1/object/masia-media/$fileName"
 
@@ -79,8 +47,9 @@ object SupabaseMedia {
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 30000
-            connection.readTimeout = 60000
+            connection.readTimeout = 120000
             connection.doOutput = true
+
             connection.setRequestProperty("apikey", API_KEY)
             connection.setRequestProperty(
                 "Authorization",
@@ -89,20 +58,184 @@ object SupabaseMedia {
             connection.setRequestProperty("Content-Type", mimeType)
             connection.setRequestProperty("x-upsert", "false")
 
-            connection.outputStream.use { output ->
-                output.write(bytes)
+            if (fileSize >= 0) {
+                connection.setFixedLengthStreamingMode(fileSize)
+            } else {
+                connection.setChunkedStreamingMode(64 * 1024)
+            }
+
+            val input = resolver.openInputStream(uri)
+                ?: throw Exception("Impossible de lire le fichier.")
+
+            input.use { source ->
+                connection.outputStream.use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count == -1) break
+
+                        total += count
+
+                        if (total > maxSize) {
+                            throw Exception(
+                                "Fichier trop volumineux. Maximum : ${maxSize / 1024 / 1024} Mo."
+                            )
+                        }
+
+                        output.write(buffer, 0, count)
+                    }
+
+                    if (total == 0L) {
+                        throw Exception("Le fichier est vide.")
+                    }
+
+                    if (fileSize >= 0 && total != fileSize) {
+                        throw Exception("La lecture du fichier est incomplète.")
+                    }
+                }
             }
 
             val code = connection.responseCode
+
             if (code !in 200..299) {
                 val error = connection.errorStream
                     ?.bufferedReader()
                     ?.use { it.readText() } ?: ""
+
                 throw Exception("Échec de l'envoi : HTTP $code $error")
+            }
+
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun deleteStorageFile(
+        fileName: String,
+        accessToken: String
+    ) {
+        val connection = URL(
+            "$BASE_URL/storage/v1/object/masia-media/$fileName"
+        ).openConnection() as HttpURLConnection
+
+        try {
+            connection.requestMethod = "DELETE"
+            connection.connectTimeout = 20000
+            connection.readTimeout = 20000
+            connection.setRequestProperty("apikey", API_KEY)
+            connection.setRequestProperty(
+                "Authorization",
+                "Bearer $accessToken"
+            )
+
+            val code = connection.responseCode
+
+            if (code !in 200..299) {
+                throw Exception("Suppression impossible : HTTP $code")
             }
         } finally {
             connection.disconnect()
         }
+    }
+
+    fun deleteUploadedImage(publicUrl: String, accessToken: String) {
+        val marker = "/storage/v1/object/public/masia-media/"
+        val expectedPrefix = BASE_URL + marker
+
+        if (!publicUrl.startsWith(expectedPrefix)) {
+            throw Exception("Adresse de photo MASIA invalide.")
+        }
+
+        val fileName = publicUrl.substring(expectedPrefix.length)
+
+        if (!fileName.startsWith("fiches/") ||
+            fileName.contains("..") ||
+            fileName.contains("?") ||
+            fileName.contains("#") ||
+            fileName.isBlank()
+        ) {
+            throw Exception("Fichier temporaire non autorisé.")
+        }
+
+        deleteStorageFile(fileName, accessToken)
+    }
+
+    fun uploadImage(
+        context: Context,
+        uri: Uri,
+        accessToken: String
+    ): String {
+        val mimeType = context.contentResolver.getType(uri)
+            ?: throw Exception("Format de photo inconnu.")
+
+        val extension = when (mimeType) {
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "image/gif" -> "gif"
+            else -> throw Exception(
+                "Choisis une image JPG, PNG, WEBP ou GIF."
+            )
+        }
+
+        val fileName = "fiches/${UUID.randomUUID()}.$extension"
+
+        uploadStorageFile(
+            context,
+            uri,
+            mimeType,
+            fileName,
+            accessToken,
+            MAX_IMAGE_SIZE
+        )
+
+        return "$BASE_URL/storage/v1/object/public/masia-media/$fileName"
+    }
+
+    fun upload(
+        context: Context,
+        uri: Uri,
+        title: String,
+        description: String,
+        mediaType: String,
+        accessToken: String
+    ) {
+        val mimeType = context.contentResolver.getType(uri)
+            ?: throw Exception("Type de fichier inconnu.")
+
+        val extension = when (mimeType) {
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "image/gif" -> "gif"
+            "video/mp4" -> "mp4"
+            "video/webm" -> "webm"
+            "video/quicktime" -> "mov"
+            else -> throw Exception("Format de fichier non accepté.")
+        }
+
+        val isPhoto = mediaType == "PHOTO"
+
+        if (isPhoto && !mimeType.startsWith("image/")) {
+            throw Exception("Sélectionne une photo.")
+        }
+
+        if (!isPhoto && !mimeType.startsWith("video/")) {
+            throw Exception("Sélectionne une vidéo.")
+        }
+
+        val fileName = "${UUID.randomUUID()}.$extension"
+
+        uploadStorageFile(
+            context,
+            uri,
+            mimeType,
+            fileName,
+            accessToken,
+            MAX_MEDIA_SIZE
+        )
 
         val publicUrl =
             "$BASE_URL/storage/v1/object/public/masia-media/$fileName"
@@ -112,7 +245,7 @@ object SupabaseMedia {
             put("description", description)
             put("media_url", publicUrl)
             put("media_type", mediaType)
-            put("category", if (mediaType == "PHOTO") "PHOTOS" else "VIDEOS")
+            put("category", if (isPhoto) "PHOTOS" else "VIDEOS")
             put("published", true)
         }
 
@@ -122,8 +255,9 @@ object SupabaseMedia {
         try {
             insert.requestMethod = "POST"
             insert.connectTimeout = 20000
-            insert.readTimeout = 20000
+            insert.readTimeout = 30000
             insert.doOutput = true
+
             insert.setRequestProperty("apikey", API_KEY)
             insert.setRequestProperty(
                 "Authorization",
@@ -133,18 +267,35 @@ object SupabaseMedia {
             insert.setRequestProperty("Prefer", "return=minimal")
 
             insert.outputStream.use { output ->
-                output.write(record.toString().toByteArray(Charsets.UTF_8))
+                output.write(
+                    record.toString().toByteArray(Charsets.UTF_8)
+                )
             }
 
             val code = insert.responseCode
+
             if (code !in 200..299) {
                 val error = insert.errorStream
                     ?.bufferedReader()
                     ?.use { it.readText() } ?: ""
+
                 throw Exception(
-                    "Fichier envoyé, mais publication impossible : HTTP $code $error"
+                    "Publication impossible : HTTP $code $error"
                 )
             }
+
+        } catch (e: Exception) {
+            try {
+                deleteStorageFile(fileName, accessToken)
+            } catch (_: Exception) {
+                // La suppression sera retentée manuellement si nécessaire.
+            }
+
+            throw Exception(
+                "Publication échouée. Nettoyage du fichier effectué si possible. ${e.message}",
+                e
+            )
+
         } finally {
             insert.disconnect()
         }

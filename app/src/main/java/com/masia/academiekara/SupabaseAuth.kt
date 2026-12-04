@@ -65,6 +65,47 @@ object SupabaseAuth {
         return Session(token, role)
     }
 
+    fun verifyAdmin(accessToken: String): String {
+        if (accessToken.isBlank()) {
+            throw Exception("Session administrateur absente.")
+        }
+
+        val userResponse = request(
+            "/auth/v1/user",
+            "GET",
+            null,
+            accessToken
+        )
+
+        val userId = JSONObject(userResponse).getString("id")
+
+        val profileResponse = request(
+            "/rest/v1/profiles?id=eq.$userId&select=role,active",
+            "GET",
+            null,
+            accessToken
+        )
+
+        val profiles = JSONArray(profileResponse)
+
+        if (profiles.length() == 0) {
+            throw Exception("Profil administrateur introuvable.")
+        }
+
+        val profile = profiles.getJSONObject(0)
+        val role = profile.optString("role")
+
+        if (!profile.optBoolean("active", false)) {
+            throw Exception("Compte administrateur désactivé.")
+        }
+
+        if (role != "SUPER_ADMIN" && role != "ADMIN") {
+            throw Exception("Accès refusé : compte non administrateur.")
+        }
+
+        return role
+    }
+
     fun logout(accessToken: String) {
         request("/auth/v1/logout", "POST", null, accessToken)
     }

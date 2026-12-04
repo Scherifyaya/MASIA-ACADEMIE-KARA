@@ -156,13 +156,6 @@ create policy profile_read_self on public.profiles
 for select to authenticated
 using (id = (select auth.uid()));
 
--- Les utilisateurs ne peuvent pas modifier leurs rôles
-drop policy if exists profile_update_self on public.profiles;
-create policy profile_update_self on public.profiles
-for update to authenticated
-using (id = (select auth.uid()))
-with check (id = (select auth.uid()));
-
 -- Actualites et medias publies visibles par tous
 drop policy if exists news_public_read on public.news;
 create policy news_public_read on public.news
@@ -212,4 +205,4 @@ grant insert, update, delete on
  public.news, public.media, public.teams, public.players,
  public.staff, public.trophies, public.links, public.academy_info
 to authenticated;
-grant select, update on public.profiles to authenticated;
+grant select on public.profiles to authenticated;

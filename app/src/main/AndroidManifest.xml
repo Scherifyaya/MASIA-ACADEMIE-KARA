@@ -2,9 +2,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/AppTheme"
         android:label="MASIA ACADÉMIE KARA"
         android:usesCleartextTraffic="false">
+        <activity android:name=".AdminDataActivity" android:exported="false" />
         <activity android:name=".AdminActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"

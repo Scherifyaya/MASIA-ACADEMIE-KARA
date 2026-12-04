@@ -10,6 +10,7 @@ import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.widget.*
+import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
 
@@ -23,6 +24,7 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private lateinit var navigation: LinearLayout
     private var selectedTab = 0
+    private val activeVideoViews = mutableListOf<VideoView>()
 
     private val tabNames = listOf("Accueil", "Palmarès", "Médias", "Équipes", "Menu")
     private val tabIcons = listOf("⌂", "🏆", "▣", "⚽", "☰")
@@ -208,83 +210,482 @@ class MainActivity : Activity() {
 
     private fun renderHome() {
         addWelcome()
-
-        addHeading("L'ACADÉMIE EN UN COUP D'ŒIL", "Notre histoire et notre identité")
+        addHeading("ACADEMIE EN UN COUP D'OEIL", "Notre histoire et notre identité")
         val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         addStat("2018", "Fondation")
         addStat("KARA", "Togo")
         addStat("U9–U20", "Formation")
         content.addView(stats)
         addSpace(content, 22)
+        addHeading("EXPLOREZ MASIA FC", "Les moments forts de notre académie")
+        addCard("🏆", "Palmarès", "Nos trophées et distinctions") { selectTab(1) }
+        addCard("📸", "Galerie photos et vidéos", "Les souvenirs de nos activités") { selectTab(2) }
+        addCard("⚽", "Nos équipes", "Les catégories et les jeunes") { selectTab(3) }
+        addCard("👥", "Staff technique", "Nos éducateurs et encadreurs") { selectTab(3) }
+        renderPublicSection("DERNIÈRES ACTUALITÉS", "news", listOf("category", "content"))
+        renderPublicSection("MATCHS ET RÉSULTATS", "matches", listOf("home_team", "away_team", "competition", "match_date", "status", "home_score", "away_score", "summary"))
+        renderPublicSection("ÉVÉNEMENTS À VENIR", "events", listOf("description", "event_date", "location"))
 
-        addHeading("EXPLOREZ MASIA FC", "Retrouvez les moments forts de notre académie")
-        addCard("🏆", "Palmarès", "Nos trophées et nos distinctions") {
-            selectTab(1)
-        }
-        addCard("📸", "Galerie photos et vidéos", "Les souvenirs de nos matchs et activités") {
-            selectTab(2)
-        }
-        addCard("⚽", "Nos équipes", "Les catégories et la formation des jeunes") {
-            selectTab(3)
-        }
-        addCard("👥", "Staff technique", "Nos éducateurs et encadreurs") {
-            selectTab(4)
-        }
+    renderPublicSection(
+        "INFORMATIONS DE L'ACADÉMIE",
+        "academy_info",
+        listOf("location", "founded_year", "phone", "tiktok")
+    )
 
-        addHeading("SUIVEZ NOS ACTUALITÉS")
+    renderFaq()
+
+    addHeading("SUIVEZ MASIA FC")
         addCard("♪", "Notre chaîne TikTok", "@popchakk2paris1 — Retrouvez nos contenus") {
             openUrl("https://www.tiktok.com/@popchakk2paris1")
         }
     }
 
-    private fun renderPalmares() {
-        addHeading("NOTRE PALMARÈS", "Les exploits et les souvenirs de MASIA FC")
-        addCard("🏆", "Trophées", "Retrouvez les titres remportés par l'académie")
-        addCard("🥇", "Distinctions", "Les récompenses individuelles et collectives")
-        addCard("📅", "Historique sportif", "Les saisons et les grandes étapes de notre parcours")
-        addCard("📸", "Souvenirs des victoires", "Les photos des moments inoubliables")
-        addSpace(content, 8)
-        content.addView(label(
-            "Les archives seront alimentées par l'équipe administrative de l'académie.",
-            12f, muted
-        ))
+    private fun downloadImageBytes(imageUrl: String): ByteArray {
+        val maxBytes = 20L * 1024 * 1024
+        val connection = java.net.URL(imageUrl)
+            .openConnection() as java.net.HttpURLConnection
+
+        try {
+            connection.connectTimeout = 15000
+            connection.readTimeout = 20000
+
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                throw Exception("Erreur HTTP $code pendant le chargement de l'image.")
+            }
+
+            if (connection.contentLengthLong > maxBytes) {
+                throw Exception("Image trop volumineuse : maximum 20 Mo.")
+            }
+
+            connection.inputStream.use { input ->
+                java.io.ByteArrayOutputStream().use { output ->
+                    val buffer = ByteArray(16 * 1024)
+                    var total = 0L
+
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count == -1) break
+
+                        total += count
+                        if (total > maxBytes) {
+                            throw Exception("Image trop volumineuse : maximum 20 Mo.")
+                        }
+
+                        output.write(buffer, 0, count)
+                    }
+
+                    if (total == 0L) {
+                        throw Exception("Image vide ou illisible.")
+                    }
+
+                    return output.toByteArray()
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
     }
 
-    private fun renderMedia() {
-        addHeading("NOS MÉDIAS", "Les images et vidéos qui racontent notre histoire")
-        addCard("📷", "Galerie photos", "Matchs, entraînements, cérémonies et événements")
-        addCard("🎬", "Vidéothèque", "Revivez nos matchs et nos activités")
-        addCard("🗂️", "Albums souvenirs", "Des archives classées par événement et par saison")
-        addCard("⭐", "Moments mémorables", "Les instants forts de la famille MASIA")
-        addSpace(content, 8)
-        content.addView(label(
-            "Les médias publiés seront consultables ici. Leur mise en ligne sera activée avec l'espace administrateur et le stockage en ligne.",
-            12f, muted
-        ))
+    private fun renderPublicSection(
+        sectionTitle: String,
+        table: String,
+        fields: List<String>
+    ) {
+        addHeading(sectionTitle, "Les informations de MASIA FC")
+        val status = label("Chargement...", 12f, muted)
+        content.addView(status)
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        content.addView(container)
+
+        thread {
+            try {
+                val records = SupabaseData.list(
+                    table = table,
+                    order = if (table == "academy_info") "updated_at.desc" else "created_at.desc"
+                )
+                runOnUiThread {
+                    if (container.parent == null) return@runOnUiThread
+                    container.removeAllViews()
+
+                    if (records.length() == 0) {
+                        status.text = "Aucune information publiée pour le moment."
+                    } else {
+                        status.text = records.length().toString() + " élément(s)"
+                        for (i in 0 until records.length()) {
+                            val item = records.getJSONObject(i)
+                            val title = item.optString(
+                                "title",
+                                item.optString("name", item.optString("full_name", "MASIA FC"))
+                            )
+                            val card = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(14), dp(12), dp(14), dp(12))
+                                background = background(panel, 16)
+                            }
+                            val imageUrl = item.optString(
+                                "photo_url",
+                                item.optString("image_url", "")
+                            )
+
+                            if (imageUrl.startsWith("https://") ||
+                                imageUrl.startsWith("http://")) {
+                                val imageView = ImageView(this).apply {
+                                    layoutParams = LinearLayout.LayoutParams(-1, dp(180)).apply {
+                                        bottomMargin = dp(12)
+                                    }
+                                    scaleType = ImageView.ScaleType.CENTER_CROP
+                                    setBackgroundColor(Color.rgb(38, 40, 45))
+                                    contentDescription = title
+                                }
+                                card.addView(imageView)
+
+                                thread {
+                                    val bitmap = try {
+                                        val bytes = downloadImageBytes(imageUrl)
+
+                                        val bounds = android.graphics.BitmapFactory.Options().apply {
+                                            inJustDecodeBounds = true
+                                        }
+                                        android.graphics.BitmapFactory.decodeByteArray(
+                                            bytes, 0, bytes.size, bounds
+                                        )
+
+                                        var sample = 1
+                                        while (bounds.outWidth / sample > resources.displayMetrics.widthPixels * 2) {
+                                            sample *= 2
+                                        }
+
+                                        val options = android.graphics.BitmapFactory.Options().apply {
+                                            inSampleSize = sample
+                                        }
+                                        android.graphics.BitmapFactory.decodeByteArray(
+                                            bytes, 0, bytes.size, options
+                                        )
+                                    } catch (_: Exception) {
+                                        null
+                                    }
+
+                                    runOnUiThread {
+                                        if (imageView.parent != null && bitmap != null) {
+                                            imageView.setImageBitmap(bitmap)
+                                        }
+                                    }
+                                }
+                            }
+
+                            card.addView(label(title, 16f, white, true))
+                            fields.forEach { field ->
+                                val value = item.optString(field, "")
+                                if (value.isNotBlank() && value != "null") {
+                                    card.addView(label(value, 12f, muted))
+                                }
+                            }
+                            container.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                                bottomMargin = dp(12)
+                            })
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    status.text = "Erreur : " + (e.message ?: "connexion impossible")
+                }
+            }
+        }
+    }
+
+    private fun renderPalmares() {
+        renderPublicSection("NOTRE PALMARÈS", "trophies",
+            listOf("competition", "year", "description"))
+    }
+
+        private fun renderMedia() {
+        addHeading("NOS MÉDIAS", "Les images et vidéos de la famille MASIA")
+
+        val status = label("Chargement des publications...", 13f, muted)
+        content.addView(status)
+
+        val mediaContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        content.addView(mediaContainer)
+
+        thread {
+            try {
+                val items = SupabaseMediaReader.getPublished()
+
+                runOnUiThread {
+                    if (selectedTab != 2) return@runOnUiThread
+
+                    mediaContainer.removeAllViews()
+
+                    if (items.isEmpty()) {
+                        status.text = "Aucune photo ou vidéo publiée pour le moment."
+                    } else {
+                        status.text = "GALERIE • ${items.size} publication(s)"
+                        items.forEach { item ->
+                            addMediaEntry(mediaContainer, item)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (selectedTab == 2) {
+                        status.text = "Erreur de chargement : ${e.message ?: "connexion impossible"}"
+                    }
+                }
+            }
+        }
+    }
+
+    private fun addMediaEntry(parent: LinearLayout, item: AcademyMedia) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = background(panel, 18, Color.rgb(54, 57, 64))
+        }
+
+        val isVideo = item.mediaType.equals("VIDEO", ignoreCase = true)
+
+        if (!isVideo) {
+            val imageView = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(-1, dp(220))
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(Color.rgb(38, 40, 45))
+                contentDescription = item.title
+            }
+            card.addView(imageView)
+
+            thread {
+                val bitmap = try {
+                    val bytes = downloadImageBytes(item.mediaUrl)
+
+                    val bounds = android.graphics.BitmapFactory.Options().apply {
+                        inJustDecodeBounds = true
+                    }
+                    android.graphics.BitmapFactory.decodeByteArray(
+                        bytes, 0, bytes.size, bounds
+                    )
+
+                    val targetWidth = resources.displayMetrics.widthPixels
+                    var sample = 1
+                    while (bounds.outWidth / sample > targetWidth * 2) {
+                        sample *= 2
+                    }
+
+                    val options = android.graphics.BitmapFactory.Options().apply {
+                        inSampleSize = sample
+                    }
+                    android.graphics.BitmapFactory.decodeByteArray(
+                        bytes, 0, bytes.size, options
+                    )
+                } catch (_: Exception) {
+                    null
+                }
+
+                runOnUiThread {
+                    if (selectedTab == 2 && imageView.parent != null) {
+                        if (bitmap != null) {
+                            imageView.setImageBitmap(bitmap)
+                        } else {
+                            imageView.contentDescription = "Image indisponible"
+                        }
+                    }
+                }
+            }
+        } else {
+            val videoView = VideoView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(-1, dp(220))
+                setBackgroundColor(Color.BLACK)
+                visibility = View.GONE
+            }
+
+            val play = label("▶  LIRE LA VIDÉO", 16f, yellow, true).apply {
+                setPadding(0, dp(16), 0, dp(16))
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+            }
+
+            card.addView(play)
+            card.addView(videoView)
+
+            activeVideoViews.add(videoView)
+
+            val controller = MediaController(this)
+            controller.setAnchorView(videoView)
+            videoView.setMediaController(controller)
+
+            play.setOnClickListener {
+                try {
+                    play.text = "CHARGEMENT DE LA VIDÉO..."
+                    play.isEnabled = false
+
+                    videoView.visibility = View.VISIBLE
+                    videoView.setOnPreparedListener { player ->
+                        player.isLooping = false
+                        play.visibility = View.GONE
+                        videoView.start()
+                        controller.show(5000)
+                    }
+
+                    videoView.setOnErrorListener { _, _, _ ->
+                        videoView.stopPlayback()
+                        videoView.visibility = View.GONE
+                        play.visibility = View.VISIBLE
+                        play.text = "▶  RÉESSAYER LA VIDÉO"
+                        play.isEnabled = true
+
+                        Toast.makeText(
+                            this,
+                            "Lecture impossible. Vérifie le format ou la connexion.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        true
+                    }
+                    videoView.setVideoURI(Uri.parse(item.mediaUrl))
+                } catch (e: Exception) {
+                    videoView.visibility = View.GONE
+                    play.visibility = View.VISIBLE
+                    play.text = "▶  RÉESSAYER LA VIDÉO"
+                    play.isEnabled = true
+
+                    Toast.makeText(
+                        this,
+                        "Erreur : ${e.message ?: "lecture impossible"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+
+        val title = label(item.title, 16f, white, true)
+        title.setPadding(0, dp(12), 0, dp(5))
+        card.addView(title)
+
+        if (item.description.isNotBlank()) {
+            card.addView(label(item.description, 12f, muted))
+        }
+
+        if (item.category.isNotBlank()) {
+            val category = label(item.category, 10f, yellow)
+            category.setPadding(0, dp(8), 0, 0)
+            card.addView(category)
+        }
+
+        parent.addView(
+            card,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(14)
+            }
+        )
     }
 
     private fun renderTeams() {
-        addHeading("NOS ÉQUIPES", "La formation et l'encadrement des jeunes talents")
-        addCard("⚽", "Catégories de formation", "Les différentes équipes de l'académie")
-        addCard("🧑‍🤝‍🧑", "Joueurs", "Présentation des jeunes footballeurs")
-        addCard("📋", "Staff technique", "Éducateurs, entraîneurs et encadreurs")
-        addCard("🏟️", "Entraînements et matchs", "La vie sportive de nos équipes")
-        addSpace(content, 8)
-        content.addView(label(
-            "Les fiches détaillées des équipes et des joueurs seront ajoutées dans les prochaines étapes.",
-            12f, muted
-        ))
+        renderPublicSection("NOS ÉQUIPES", "teams", listOf("category", "description"))
+        renderPublicSection("NOS JOUEURS", "players",
+            listOf("jersey_number", "position", "birth_date"))
+        renderPublicSection("NOTRE STAFF TECHNIQUE", "staff",
+            listOf("role", "description"))
     }
 
-    private fun renderMenu() {
-        addHeading("MENU", "Informations et services de l'académie")
-        addCard("ℹ️", "À propos de MASIA FC", "Notre histoire, nos valeurs et notre mission")
-        addCard("👨‍🏫", "Staff technique", "Les responsables et éducateurs")
-        addCard("📍", "Nous trouver", "Kara, Togo")
-        addCard("☎️", "Contacter l'académie", "+228 70 59 25 29") {
-            startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:+22870592529")))
+
+    private fun renderFaq() {
+        addHeading("QUESTIONS FRÉQUENTES", "Les réponses aux questions sur MASIA FC")
+
+        val status = label("Chargement des questions...", 12f, muted)
+        content.addView(status)
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
-        addCard("♪", "Notre chaîne TikTok", "@popchakk2paris1") {
+        content.addView(container)
+
+        thread {
+            try {
+                val records = SupabaseData.list(
+                    table = "faq",
+                    order = "ordre.asc,created_at.asc"
+                )
+
+                runOnUiThread {
+                    if (container.parent == null) return@runOnUiThread
+
+                    container.removeAllViews()
+
+                    if (records.length() == 0) {
+                        status.text = "Aucune question disponible pour le moment."
+                        return@runOnUiThread
+                    }
+
+                    status.text = records.length().toString() + " question(s)"
+
+                    for (i in 0 until records.length()) {
+                        val item = records.getJSONObject(i)
+                        val questionText = item.optString("question", "Question")
+                        val answerText = item.optString("reponse", "")
+
+                        val card = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(dp(14), dp(12), dp(14), dp(12))
+                            setBackgroundColor(panel)
+                        }
+
+                        val question = label("＋  " + questionText, 14f, white, true)
+                        val answer = label(answerText, 13f, muted)
+                        answer.visibility = View.GONE
+
+                        question.setOnClickListener {
+                            val expanded = answer.visibility == View.VISIBLE
+                            answer.visibility = if (expanded) View.GONE else View.VISIBLE
+                            question.text = (if (expanded) "＋  " else "−  ") + questionText
+                        }
+
+                        card.addView(question)
+                        card.addView(answer)
+
+                        container.addView(
+                            card,
+                            LinearLayout.LayoutParams(-1, -2).apply {
+                                bottomMargin = dp(9)
+                            }
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    status.text = "Erreur de chargement de la FAQ : " + (e.message ?: "réseau indisponible")
+                }
+            }
+        }
+    }
+
+private fun renderMenu() {
+        addHeading("MENU", "Informations et services de l'académie")
+        addCard("ℹ️", "À propos de MASIA FC", "Notre histoire, nos valeurs et notre mission") {
+            selectTab(0)
+        }
+        addCard("👨‍🏫", "Staff technique", "Les responsables et éducateurs") {
+            selectTab(3)
+        }
+        addCard("📍", "Nous trouver", "Kara, Togo") {
+            openUrl("https://www.google.com/maps/search/?api=1&query=Kara+Togo")
+        }
+        addCard("☎️", "Contacter l'académie", "+228 70 59 25 29") {
+            try {
+                startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:+22870592529")))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Impossible d'ouvrir l'application Téléphone.", Toast.LENGTH_LONG).show()
+            }
+        }
+        addCard("♪", "TikTok MASIA FC", "@masiafc2281") {
+            openUrl("https://www.tiktok.com/@masiafc2281")
+        }
+        addCard("♪", "TikTok Popchakk2paris", "@popchakk2paris1") {
             openUrl("https://www.tiktok.com/@popchakk2paris1")
         }
         addCard("🔐", "Espace administrateur", "Accès réservé aux responsables de l'académie") {
@@ -298,10 +699,31 @@ class MainActivity : Activity() {
     }
 
     private fun openUrl(url: String) {
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            Toast.makeText(
+                this,
+                "Impossible d'ouvrir ce lien sur cet appareil.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun stopActiveVideos() {
+        activeVideoViews.toList().forEach { video ->
+            try {
+                video.stopPlayback()
+                video.visibility = View.GONE
+            } catch (_: Exception) {
+                // Lecteur déjà arrêté ou détaché.
+            }
+        }
+        activeVideoViews.clear()
     }
 
     private fun selectTab(index: Int) {
+        stopActiveVideos()
         selectedTab = index
         renderPage()
     }
@@ -363,6 +785,16 @@ class MainActivity : Activity() {
         }
 
         renderNavigation()
+    }
+
+    override fun onPause() {
+        stopActiveVideos()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        stopActiveVideos()
+        super.onDestroy()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -31,6 +31,7 @@ class AdminActivity : Activity() {
     private lateinit var loginButton: Button
     private var selectedMediaUri: Uri? = null
     private var selectedMediaType: String = "PHOTO"
+    private var isMediaUploading = false
     private lateinit var mediaTitleInput: EditText
     private lateinit var mediaDescriptionInput: EditText
     private lateinit var mediaStatusText: TextView
@@ -359,34 +360,46 @@ class AdminActivity : Activity() {
         space(15)
 
         addButton("PUBLIER") {
+            if (isMediaUploading) {
+                Toast.makeText(this, "Publication déjà en cours.", Toast.LENGTH_SHORT).show()
+                return@addButton
+            }
+
             val uri = selectedMediaUri
             val currentSession = session
+            val title = mediaTitleInput.text.toString().trim()
+            val description = mediaDescriptionInput.text.toString().trim()
 
             if (uri == null) {
                 Toast.makeText(this, "Choisis d'abord un fichier.", Toast.LENGTH_LONG).show()
             } else if (currentSession == null) {
                 showLogin()
-            } else if (mediaTitleInput.text.toString().trim().isEmpty()) {
+            } else if (title.isEmpty()) {
                 mediaStatusText.text = "Le titre est obligatoire."
             } else {
+                isMediaUploading = true
                 mediaStatusText.text = "Envoi en cours..."
+
                 thread {
                     try {
                         SupabaseMedia.upload(
                             this,
                             uri,
-                            mediaTitleInput.text.toString().trim(),
-                            mediaDescriptionInput.text.toString().trim(),
+                            title,
+                            description,
                             type,
                             currentSession.accessToken
                         )
+
                         runOnUiThread {
+                            isMediaUploading = false
                             Toast.makeText(this, "Publication réussie !", Toast.LENGTH_LONG).show()
                             selectedMediaUri = null
                             showDashboard()
                         }
                     } catch (e: Exception) {
                         runOnUiThread {
+                            isMediaUploading = false
                             mediaStatusText.text =
                                 e.message ?: "Erreur pendant la publication."
                         }
@@ -398,6 +411,14 @@ class AdminActivity : Activity() {
         addButton("RETOUR AU TABLEAU DE BORD") {
             showDashboard()
         }
+    }
+
+    private fun openDataModule(module: String) {
+        val token = session?.accessToken ?: return
+        val intent = Intent(this, AdminDataActivity::class.java)
+        intent.putExtra("module", module)
+        intent.putExtra("access_token", token)
+        startActivity(intent)
     }
 
     private fun addDashboardCard(
@@ -416,11 +437,17 @@ class AdminActivity : Activity() {
                 when (title) {
                     "Photos" -> showMediaForm("PHOTO")
                     "Vidéos" -> showMediaForm("VIDEO")
-                    else -> Toast.makeText(
-                        this@AdminActivity,
-                        "Le module $title sera connecté dans une prochaine étape.",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    "Actualités" -> openDataModule("news")
+                    "Équipes" -> openDataModule("teams")
+                    "Joueurs" -> openDataModule("players")
+                    "Palmarès" -> openDataModule("trophies")
+                    "Staff technique" -> openDataModule("staff")
+                    "Liens utiles" -> openDataModule("links")
+                    "Matchs" -> openDataModule("matches")
+                    "Événements" -> openDataModule("events")
+                    "FAQ" -> openDataModule("faq")
+                    "Informations générales" -> openDataModule("academy_info")
+                    else -> Toast.makeText(this@AdminActivity, "Module indisponible", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -489,6 +516,10 @@ class AdminActivity : Activity() {
         addDashboardCard("🏆", "Palmarès", "Gérer les trophées et distinctions")
         addDashboardCard("📋", "Staff technique", "Gérer les éducateurs")
         addDashboardCard("🔗", "Liens utiles", "Gérer les liens de l'académie")
+        addDashboardCard("⚽", "Matchs", "Gérer le calendrier et les résultats")
+        addDashboardCard("📅", "Événements", "Gérer les activités de l'académie")
+        addDashboardCard("🏫", "Informations générales", "Modifier les coordonnées de MASIA FC")
+        addDashboardCard("❓", "FAQ", "Gérer les questions et réponses fréquentes")
 
         space(15)
 
