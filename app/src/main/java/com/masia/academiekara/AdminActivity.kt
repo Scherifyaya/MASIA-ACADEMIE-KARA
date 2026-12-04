@@ -1,6 +1,8 @@
 package com.masia.academiekara
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
@@ -27,6 +29,12 @@ class AdminActivity : Activity() {
     private lateinit var passwordInput: EditText
     private lateinit var statusText: TextView
     private lateinit var loginButton: Button
+    private var selectedMediaUri: Uri? = null
+    private var selectedMediaType: String = "PHOTO"
+    private lateinit var mediaTitleInput: EditText
+    private lateinit var mediaDescriptionInput: EditText
+    private lateinit var mediaStatusText: TextView
+
 
     private fun dp(v: Int) =
         (v * resources.displayMetrics.density).toInt()
@@ -284,6 +292,114 @@ class AdminActivity : Activity() {
         }
     }
 
+
+
+    private fun openMediaPicker(type: String) {
+        selectedMediaType = type
+        selectedMediaUri = null
+
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            this.type = if (type == "PHOTO") "image/*" else "video/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+
+        startActivityForResult(intent, 501)
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: android.content.Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == 501 && resultCode == RESULT_OK) {
+            data?.data?.let { uri ->
+                selectedMediaUri = uri
+
+                try {
+                    contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: Exception) {
+                }
+
+                if (::mediaStatusText.isInitialized) {
+                    mediaStatusText.text = "Fichier sélectionné avec succès."
+                }
+            }
+        }
+    }
+
+    private fun showMediaForm(type: String) {
+        preparePage()
+        addBrand()
+
+        page.addView(text(
+            if (type == "PHOTO") "PUBLIER UNE PHOTO" else "PUBLIER UNE VIDÉO",
+            21f, white, true
+        ))
+        space(12)
+
+        mediaTitleInput = addField("TITRE", "Ex : Entraînement des U15")
+        mediaDescriptionInput = addField(
+            "DESCRIPTION",
+            "Décris ce moment de la vie de l'académie"
+        )
+
+        addButton("CHOISIR DANS LA GALERIE") {
+            openMediaPicker(type)
+        }
+
+        mediaStatusText = text("Aucun fichier sélectionné.", 12f, muted)
+        page.addView(mediaStatusText)
+        space(15)
+
+        addButton("PUBLIER") {
+            val uri = selectedMediaUri
+            val currentSession = session
+
+            if (uri == null) {
+                Toast.makeText(this, "Choisis d'abord un fichier.", Toast.LENGTH_LONG).show()
+            } else if (currentSession == null) {
+                showLogin()
+            } else if (mediaTitleInput.text.toString().trim().isEmpty()) {
+                mediaStatusText.text = "Le titre est obligatoire."
+            } else {
+                mediaStatusText.text = "Envoi en cours..."
+                thread {
+                    try {
+                        SupabaseMedia.upload(
+                            this,
+                            uri,
+                            mediaTitleInput.text.toString().trim(),
+                            mediaDescriptionInput.text.toString().trim(),
+                            type,
+                            currentSession.accessToken
+                        )
+                        runOnUiThread {
+                            Toast.makeText(this, "Publication réussie !", Toast.LENGTH_LONG).show()
+                            selectedMediaUri = null
+                            showDashboard()
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            mediaStatusText.text =
+                                e.message ?: "Erreur pendant la publication."
+                        }
+                    }
+                }
+            }
+        }
+
+        addButton("RETOUR AU TABLEAU DE BORD") {
+            showDashboard()
+        }
+    }
+
     private fun addDashboardCard(
         icon: String,
         title: String,
@@ -297,11 +413,15 @@ class AdminActivity : Activity() {
             isClickable = true
             isFocusable = true
             setOnClickListener {
-                Toast.makeText(
-                    this@AdminActivity,
-                    "Le module $title sera connecté à Supabase dans la prochaine étape.",
-                    Toast.LENGTH_LONG
-                ).show()
+                when (title) {
+                    "Photos" -> showMediaForm("PHOTO")
+                    "Vidéos" -> showMediaForm("VIDEO")
+                    else -> Toast.makeText(
+                        this@AdminActivity,
+                        "Le module $title sera connecté dans une prochaine étape.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
 
