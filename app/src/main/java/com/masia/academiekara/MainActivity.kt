@@ -24,7 +24,8 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private lateinit var navigation: LinearLayout
     private var selectedTab = 0
-    private val activeVideoViews = mutableListOf<VideoView>()
+    private val activeVideoPlayers = mutableListOf<androidx.media3.exoplayer.ExoPlayer>()
+    private val activeVideoPlayerViews = mutableListOf<androidx.media3.ui.PlayerView>()
 
     private val tabNames = listOf("Accueil", "Palmarès", "Médias", "Équipes", "Menu")
     private val tabIcons = listOf("⌂", "🏆", "▣", "⚽", "☰")
@@ -392,7 +393,8 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = "Erreur : " + (e.message ?: "connexion impossible")
+                    status.text = friendlyLoadError(e, "Impossible de charger les informations pour le moment.")
+                    addRetryButton()
                 }
             }
         }
@@ -435,12 +437,14 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     if (selectedTab == 2) {
-                        status.text = "Erreur de chargement : ${e.message ?: "connexion impossible"}"
+                        status.text = friendlyLoadError(e, "Impossible de charger les médias pour le moment.")
+                        addRetryButton()
                     }
                 }
             }
         }
     }
+
 
     private fun addMediaEntry(parent: LinearLayout, item: AcademyMedia) {
         val card = LinearLayout(this).apply {
@@ -463,20 +467,17 @@ class MainActivity : Activity() {
             thread {
                 val bitmap = try {
                     val bytes = downloadImageBytes(item.mediaUrl)
-
                     val bounds = android.graphics.BitmapFactory.Options().apply {
                         inJustDecodeBounds = true
                     }
                     android.graphics.BitmapFactory.decodeByteArray(
                         bytes, 0, bytes.size, bounds
                     )
-
-                    val targetWidth = resources.displayMetrics.widthPixels
                     var sample = 1
-                    while (bounds.outWidth / sample > targetWidth * 2) {
+                    while (bounds.outWidth / sample >
+                        resources.displayMetrics.widthPixels * 2) {
                         sample *= 2
                     }
-
                     val options = android.graphics.BitmapFactory.Options().apply {
                         inSampleSize = sample
                     }
@@ -488,75 +489,139 @@ class MainActivity : Activity() {
                 }
 
                 runOnUiThread {
-                    if (selectedTab == 2 && imageView.parent != null) {
-                        if (bitmap != null) {
-                            imageView.setImageBitmap(bitmap)
-                        } else {
-                            imageView.contentDescription = "Image indisponible"
-                        }
+                    if (selectedTab == 2 && imageView.parent != null && bitmap != null) {
+                        imageView.setImageBitmap(bitmap)
                     }
                 }
             }
         } else {
-            val videoView = VideoView(this).apply {
+            val frame = android.widget.FrameLayout(this).apply {
                 layoutParams = LinearLayout.LayoutParams(-1, dp(220))
                 setBackgroundColor(Color.BLACK)
+            }
+
+            val thumbnail = ImageView(this).apply {
+                layoutParams = android.widget.FrameLayout.LayoutParams(-1, -1)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(Color.rgb(25, 27, 32))
+                contentDescription = "Aperçu vidéo : ${item.title}"
+            }
+
+            val playerView = androidx.media3.ui.PlayerView(this).apply {
+                layoutParams = android.widget.FrameLayout.LayoutParams(-1, -1)
                 visibility = View.GONE
+                useController = true
+                setShutterBackgroundColor(Color.BLACK)
             }
 
             val play = label("▶  LIRE LA VIDÉO", 16f, yellow, true).apply {
-                setPadding(0, dp(16), 0, dp(16))
+                setPadding(dp(20), dp(12), dp(20), dp(12))
                 gravity = Gravity.CENTER
+                background = background(Color.argb(210, 0, 0, 0), 30)
                 isClickable = true
                 isFocusable = true
             }
 
-            card.addView(play)
-            card.addView(videoView)
+            frame.addView(thumbnail)
+            frame.addView(playerView)
+            frame.addView(
+                play,
+                android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)
+            )
+            card.addView(frame)
 
-            activeVideoViews.add(videoView)
+            activeVideoPlayerViews.add(playerView)
 
-            val controller = MediaController(this)
-            controller.setAnchorView(videoView)
-            videoView.setMediaController(controller)
+            // Extraction de l'image d'aperçu en arrière-plan.
+            thread {
+                val retriever = android.media.MediaMetadataRetriever()
+                val bitmap = try {
+                    retriever.setDataSource(item.mediaUrl, HashMap<String, String>())
+                    retriever.getFrameAtTime(
+                        1_000_000L,
+                        android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                    )
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    try { retriever.release() } catch (_: Exception) {}
+                }
+
+                runOnUiThread {
+                    if (selectedTab == 2 && thumbnail.parent != null && bitmap != null) {
+                        thumbnail.setImageBitmap(bitmap)
+                    }
+                }
+            }
 
             play.setOnClickListener {
+                play.isEnabled = false
+                play.text = "CHARGEMENT DE LA VIDÉO..."
+
+                var createdPlayer: androidx.media3.exoplayer.ExoPlayer? = null
                 try {
-                    play.text = "CHARGEMENT DE LA VIDÉO..."
-                    play.isEnabled = false
+                    val player = androidx.media3.exoplayer.ExoPlayer.Builder(this).build()
+                    createdPlayer = player
+                    activeVideoPlayers.add(player)
 
-                    videoView.visibility = View.VISIBLE
-                    videoView.setOnPreparedListener { player ->
-                        player.isLooping = false
-                        play.visibility = View.GONE
-                        videoView.start()
-                        controller.show(5000)
+                    playerView.player = player
+                    playerView.visibility = View.VISIBLE
+                    thumbnail.visibility = View.GONE
+
+                    player.addListener(
+                        object : androidx.media3.common.Player.Listener {
+                            override fun onPlaybackStateChanged(state: Int) {
+                                if (state ==
+                                    androidx.media3.common.Player.STATE_READY) {
+                                    play.visibility = View.GONE
+                                }
+                            }
+
+                            override fun onPlayerError(
+                                error: androidx.media3.common.PlaybackException
+                            ) {
+                                playerView.player = null
+                                playerView.visibility = View.GONE
+                                thumbnail.visibility = View.VISIBLE
+                                play.visibility = View.VISIBLE
+                                play.text = "▶  RÉESSAYER LA VIDÉO"
+                                play.isEnabled = true
+
+                                activeVideoPlayers.remove(player)
+                                player.release()
+
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "Lecture impossible. Vérifiez la connexion ou le format vidéo.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    )
+
+                    player.setMediaItem(
+                        androidx.media3.common.MediaItem.fromUri(
+                            Uri.parse(item.mediaUrl)
+                        )
+                    )
+                    player.prepare()
+                    player.playWhenReady = true
+
+                } catch (_: Exception) {
+                    createdPlayer?.let {
+                        playerView.player = null
+                        activeVideoPlayers.remove(it)
+                        try { it.release() } catch (_: Exception) {}
                     }
-
-                    videoView.setOnErrorListener { _, _, _ ->
-                        videoView.stopPlayback()
-                        videoView.visibility = View.GONE
-                        play.visibility = View.VISIBLE
-                        play.text = "▶  RÉESSAYER LA VIDÉO"
-                        play.isEnabled = true
-
-                        Toast.makeText(
-                            this,
-                            "Lecture impossible. Vérifie le format ou la connexion.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                        true
-                    }
-                    videoView.setVideoURI(Uri.parse(item.mediaUrl))
-                } catch (e: Exception) {
-                    videoView.visibility = View.GONE
                     play.visibility = View.VISIBLE
                     play.text = "▶  RÉESSAYER LA VIDÉO"
                     play.isEnabled = true
+                    playerView.visibility = View.GONE
+                    thumbnail.visibility = View.VISIBLE
 
                     Toast.makeText(
                         this,
-                        "Erreur : ${e.message ?: "lecture impossible"}",
+                        "Impossible de lancer cette vidéo. Réessayez.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -584,6 +649,37 @@ class MainActivity : Activity() {
             }
         )
     }
+
+
+
+    private fun friendlyLoadError(e: Exception, fallback: String): String {
+        var cause: Throwable? = e
+        while (cause != null) {
+            if (
+                cause is java.net.UnknownHostException ||
+                cause is java.net.SocketTimeoutException ||
+                cause is java.net.ConnectException ||
+                cause is java.net.NoRouteToHostException
+            ) {
+                return "Connexion Internet indisponible. Vérifiez votre connexion puis réessayez."
+            }
+            cause = cause.cause
+        }
+        return fallback
+    }
+
+    private fun addRetryButton() {
+        val retry = label("↻  RÉESSAYER", 13f, yellow, true).apply {
+            setPadding(0, dp(12), 0, dp(16))
+            isClickable = true
+            isFocusable = true
+        }
+        content.addView(retry)
+        retry.setOnClickListener {
+            selectTab(selectedTab)
+        }
+    }
+
 
     private fun renderTeams() {
         renderPublicSection("NOS ÉQUIPES", "teams", listOf("category", "description"))
@@ -658,7 +754,8 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = "Erreur de chargement de la FAQ : " + (e.message ?: "réseau indisponible")
+                    status.text = friendlyLoadError(e, "Impossible de charger la FAQ pour le moment.")
+                    addRetryButton()
                 }
             }
         }
@@ -710,19 +807,26 @@ private fun renderMenu() {
         }
     }
 
+
     private fun stopActiveVideos() {
-        activeVideoViews.toList().forEach { video ->
+        activeVideoPlayerViews.toList().forEach { view ->
             try {
-                video.stopPlayback()
-                video.visibility = View.GONE
-            } catch (_: Exception) {
-                // Lecteur déjà arrêté ou détaché.
-            }
+                view.player = null
+                view.visibility = View.GONE
+            } catch (_: Exception) {}
         }
-        activeVideoViews.clear()
+        activeVideoPlayerViews.clear()
+
+        activeVideoPlayers.toList().forEach { player ->
+            try {
+                player.release()
+            } catch (_: Exception) {}
+        }
+        activeVideoPlayers.clear()
     }
 
-    private fun selectTab(index: Int) {
+
+        private fun selectTab(index: Int) {
         stopActiveVideos()
         selectedTab = index
         renderPage()
