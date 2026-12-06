@@ -23,6 +23,7 @@ class AdminDataActivity : Activity() {
     private var isImageUploading = false
     private var isDeleting = false
     private var imageFieldIndex: Int = -1
+    private var newsFormImagePreview: ImageView? = null
     private val pendingImageUrls = mutableSetOf<String>()
     private val fields = mutableListOf<EditText>()
     private val checks = mutableMapOf<Int, CheckBox>()
@@ -416,9 +417,15 @@ class AdminDataActivity : Activity() {
     }
 
     private fun showForm(existing: JSONObject?) {
+        if (module == "news") {
+            showNewsForm(existing)
+            return
+        }
+
         currentId = existing?.optString("id")
         fields.clear()
         checks.clear()
+        newsFormImagePreview = null
         prepare(if (existing == null) "NOUVELLE FICHE" else "MODIFIER LA FICHE")
 
         config().forEachIndexed { index, field ->
@@ -474,7 +481,6 @@ class AdminDataActivity : Activity() {
                                     order = "name.asc",
                                     accessToken = token
                                 )
-
                                 runOnUiThread {
                                     if (teams.length() == 0) {
                                         Toast.makeText(this, "Aucune équipe enregistrée.", Toast.LENGTH_LONG).show()
@@ -485,7 +491,6 @@ class AdminDataActivity : Activity() {
                                             team.optString("name") +
                                                 if (category.isNotBlank() && category != "null") " — $category" else ""
                                         }
-
                                         AlertDialog.Builder(this)
                                             .setTitle("SÉLECTIONNER UNE ÉQUIPE")
                                             .setItems(labels) { _, which ->
@@ -533,6 +538,143 @@ class AdminDataActivity : Activity() {
         }
     }
 
+    private fun showNewsForm(existing: JSONObject?) {
+        currentId = existing?.optString("id")
+        fields.clear()
+        checks.clear()
+        newsFormImagePreview = null
+
+        prepare(if (existing == null) "NOUVELLE ACTUALITÉ" else "MODIFIER L'ACTUALITÉ")
+
+        root.addView(TextView(this).apply {
+            text = if (existing == null) {
+                "Rédige une nouvelle actualité de l'académie."
+            } else {
+                "Modifie les informations de cette publication."
+            }
+            textSize = 13f
+            setTextColor(muted)
+            setPadding(0, dp(4), 0, dp(14))
+        })
+
+        val formCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(15), dp(15), dp(15), dp(15))
+            background = GradientDrawable().apply {
+                setColor(palette.card)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), palette.border)
+            }
+            elevation = dp(3).toFloat()
+        }
+        root.addView(formCard, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(14)
+        })
+
+        config().forEachIndexed { index, field ->
+            if (field.type == "bool") {
+                val check = CheckBox(this).apply {
+                    text = "Publication visible par le public"
+                    textSize = 14f
+                    setTextColor(white)
+                    buttonTintList = android.content.res.ColorStateList.valueOf(yellow)
+                    isChecked = existing?.optBoolean(field.key, true) ?: true
+                    setPadding(0, dp(8), 0, dp(8))
+                }
+                checks[index] = check
+                formCard.addView(check)
+                fields.add(EditText(this))
+            } else {
+                val hintText = when (field.key) {
+                    "title" -> "Saisis le titre de l'actualité"
+                    "content" -> "Écris le contenu de l'actualité ici..."
+                    "image_url" -> "URL de la photo (ou utilise le bouton ci-dessous)"
+                    "category" -> "Ex. : Vie du club, Compétition, Formation"
+                    else -> field.label
+                }
+
+                formCard.addView(TextView(this).apply {
+                    text = field.label.uppercase()
+                    textSize = 11f
+                    setTextColor(yellow)
+                    setPadding(0, dp(9), 0, dp(7))
+                })
+
+                val input = EditText(this).apply {
+                    setTextColor(white)
+                    setHintTextColor(muted)
+                    hint = hintText
+                    textSize = 15f
+                    setPadding(dp(13), dp(12), dp(13), dp(12))
+                    background = GradientDrawable().apply {
+                        setColor(palette.surface)
+                        cornerRadius = dp(12).toFloat()
+                        setStroke(dp(1), palette.border)
+                    }
+                    if (field.key == "content") {
+                        setSingleLine(false)
+                        minLines = 6
+                        gravity = Gravity.TOP or Gravity.START
+                        inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                            android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                            android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                    } else {
+                        setSingleLine(true)
+                        if (field.key == "title") {
+                            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                        }
+                    }
+                    setText(existing?.optString(field.key)?.takeUnless { it == "null" } ?: "")
+                }
+
+                fields.add(input)
+                formCard.addView(input, LinearLayout.LayoutParams(-1, -2))
+
+                if (field.key == "image_url") {
+                    val preview = ImageView(this).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        setBackgroundColor(palette.surface)
+                        contentDescription = "Aperçu de la photo de l'actualité"
+                    }
+                    newsFormImagePreview = preview
+                    formCard.addView(preview, LinearLayout.LayoutParams(-1, dp(175)).apply {
+                        topMargin = dp(12)
+                    })
+
+                    val currentUrl = input.text.toString().trim()
+                    if (currentUrl.startsWith("https://") || currentUrl.startsWith("http://")) {
+                        loadNewsPreview(currentUrl, preview)
+                    }
+
+                    button("CHOISIR UNE PHOTO") {
+                        if (isImageUploading) {
+                            Toast.makeText(this, "Attends la fin de l'envoi de la photo.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            imageFieldIndex = index
+                            val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                                type = "image/*"
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                            }
+                            startActivityForResult(intent, 2001)
+                        }
+                    }
+                }
+            }
+        }
+
+        button("ENREGISTRER L'ACTUALITÉ") { saveRecord() }
+        button("ANNULER") {
+            if (isImageUploading) {
+                Toast.makeText(this, "Attends la fin de l'envoi de la photo.", Toast.LENGTH_SHORT).show()
+            } else {
+                cleanupPendingImages()
+                newsFormImagePreview = null
+                showList()
+            }
+        }
+    }
+
     @Deprecated("Deprecated in Android")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -553,6 +695,11 @@ class AdminDataActivity : Activity() {
                         isImageUploading = false
                         pendingImageUrls.add(url)
                         fields[index].setText(url)
+                        if (module == "news" && index == 2) {
+                            newsFormImagePreview?.let { preview ->
+                                loadNewsPreview(url, preview)
+                            }
+                        }
                         Toast.makeText(this, "Photo envoyée avec succès !", Toast.LENGTH_LONG).show()
                     }
                 } catch (e: Exception) {
