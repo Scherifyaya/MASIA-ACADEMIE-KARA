@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,10 +18,10 @@ jobs:
 
     steps:
       - name: Recuperer le projet
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Installer Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -33,16 +36,73 @@ jobs:
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
+      - name: Configurer la signature
+        env:
+          MASIA_KEYSTORE_BASE64: ${{ secrets.MASIA_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p app/keystore
+          echo "$MASIA_KEYSTORE_BASE64" | base64 --decode > app/keystore/masia-release.jks
+          test -s app/keystore/masia-release.jks
+          echo "MASIA_KEYSTORE_FILE=$GITHUB_WORKSPACE/app/keystore/masia-release.jks" >> "$GITHUB_ENV"
+
       - name: Configurer Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Compiler APK
+      - name: Compiler APK Release signe
+        env:
+          MASIA_STORE_PASSWORD: ${{ secrets.MASIA_STORE_PASSWORD }}
+          MASIA_KEY_PASSWORD: ${{ secrets.MASIA_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
 
-      - name: Publier APK
+          APK="app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+
+          "$APKSIGNER" verify --verbose "$APK"
+          SIGNATURE_REPORT=$("$APKSIGNER" verify --print-certs "$APK")
+          printf '%s\n' "$SIGNATURE_REPORT"
+
+          CERT_SHA256=$(printf '%s\n' "$SIGNATURE_REPORT" | sed -n 's/.*SHA-256 digest: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          EXPECTED_SHA256="013d7027c3088051e30dc44ce815ba566155b2e0c986f6d4d7ab5fe64d34596d"
+
+          if [ "$CERT_SHA256" != "$EXPECTED_SHA256" ]; then
+            echo "ERREUR : certificat de signature inattendu."
+            exit 1
+          fi
+
+          echo "Certificat permanent MASIA vérifié."
+          cp "$APK" MASIA-ACADEMIE-KARA.apk
+
+      - name: Publier artefact APK
         uses: actions/upload-artifact@v4
         with:
           name: MASIA-ACADEMIE-KARA-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: MASIA-ACADEMIE-KARA.apk
+          if-no-files-found: error
+
+      - name: Publier GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          VERSION_CODE=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' app/build.gradle.kts)
+          TAG="v$VERSION"
+          NOTES="Version officielle $VERSION de MASIA ACADEMIE KARA. versionCode: $VERSION_CODE"
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" MASIA-ACADEMIE-KARA.apk \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" MASIA-ACADEMIE-KARA.apk \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "MASIA ACADEMIE KARA $TAG" \
+              --notes "$NOTES"
+          fi
+
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$NOTES"
+
+      - name: Nettoyer la cle temporaire
+        if: always()
+        run: rm -rf app/keystore

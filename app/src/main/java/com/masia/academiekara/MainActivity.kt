@@ -24,6 +24,10 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private lateinit var navigation: LinearLayout
     private var selectedTab = 0
+    private var mandatoryUpdate = false
+    private var updateVersionName = ""
+    private var updateApkUrl = ""
+
     private val activeVideoPlayers = mutableListOf<androidx.media3.exoplayer.ExoPlayer>()
     private val activeVideoPlayerViews = mutableListOf<androidx.media3.ui.PlayerView>()
 
@@ -827,6 +831,8 @@ private fun renderMenu() {
 
 
         private fun selectTab(index: Int) {
+        if (mandatoryUpdate) return
+
         stopActiveVideos()
         selectedTab = index
         renderPage()
@@ -877,6 +883,11 @@ private fun renderMenu() {
     }
 
     private fun renderPage() {
+        if (mandatoryUpdate) {
+            showMandatoryUpdateScreen()
+            return
+        }
+
         content.removeAllViews()
         addHeader()
 
@@ -889,6 +900,136 @@ private fun renderMenu() {
         }
 
         renderNavigation()
+    }
+
+
+    private fun checkForMandatoryUpdate() {
+        content.removeAllViews()
+        navigation.visibility = View.GONE
+
+        content.addView(
+            label("VÉRIFICATION DES MISES À JOUR", 18f, yellow, true)
+        )
+        addSpace(content, 12)
+        content.addView(label("Connexion au serveur officiel...", 14f, muted))
+
+        thread {
+            try {
+                val connection = java.net.URL(
+                    "https://api.github.com/repos/Scherifyaya/MASIA-ACADEMIE-KARA/releases/latest"
+                ).openConnection() as java.net.HttpURLConnection
+
+                connection.connectTimeout = 10000
+                connection.readTimeout = 10000
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("User-Agent", "MASIA-ACADEMIE-KARA-Android")
+
+                val response = connection.inputStream.bufferedReader().use { it.readText() }
+                connection.disconnect()
+
+                val release = org.json.JSONObject(response)
+                val body = release.optString("body", "")
+                val remoteCode = Regex(
+                    """versionCode\s*:\s*(\d+)""",
+                    RegexOption.IGNORE_CASE
+                ).find(body)?.groupValues?.get(1)?.toLongOrNull()
+                    ?: throw Exception("Numéro de version absent de la Release")
+
+                val assets = release.getJSONArray("assets")
+                var apkUrl: String? = null
+
+                for (i in 0 until assets.length()) {
+                    val asset = assets.getJSONObject(i)
+                    if (asset.optString("name").endsWith(".apk", ignoreCase = true)) {
+                        apkUrl = asset.optString("browser_download_url")
+                        break
+                    }
+                }
+
+                val localCode = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    packageManager.getPackageInfo(packageName, 0).longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    packageManager.getPackageInfo(packageName, 0).versionCode.toLong()
+                }
+
+                val finalApkUrl = apkUrl?.takeIf { it.isNotBlank() }
+                    ?: throw Exception("APK absent de la dernière Release")
+
+                runOnUiThread {
+                    if (remoteCode > localCode) {
+                        mandatoryUpdate = true
+                        updateVersionName = release.optString("tag_name", "Nouvelle version")
+                        updateApkUrl = finalApkUrl
+                    } else {
+                        mandatoryUpdate = false
+                        navigation.visibility = View.VISIBLE
+                    }
+                    renderPage()
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    mandatoryUpdate = false
+                    navigation.visibility = View.VISIBLE
+                    renderPage()
+                }
+            }
+        }
+    }
+
+    private fun showMandatoryUpdateScreen() {
+        content.removeAllViews()
+        navigation.visibility = View.GONE
+
+        addSpace(content, 35)
+        content.addView(
+            label("MISE À JOUR OBLIGATOIRE", 23f, yellow, true)
+        )
+        addSpace(content, 18)
+        content.addView(
+            label("Une nouvelle version de MASIA ACADÉMIE KARA est disponible.", 16f, white, true)
+        )
+        addSpace(content, 12)
+        content.addView(label("Version disponible : $updateVersionName", 14f, muted))
+        addSpace(content, 12)
+        content.addView(
+            label(
+                "Pour continuer à utiliser l'application, veuillez télécharger et installer cette mise à jour.",
+                14f,
+                white
+            )
+        )
+        addSpace(content, 25)
+
+        val updateButton = Button(this).apply {
+            text = "TÉLÉCHARGER LA MISE À JOUR"
+            setTextColor(Color.BLACK)
+            setBackgroundColor(yellow)
+            isAllCaps = false
+            setOnClickListener {
+                try {
+                    startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(updateApkUrl))
+                    )
+                } catch (_: Exception) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Impossible d'ouvrir le téléchargement.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+
+        content.addView(
+            updateButton,
+            LinearLayout.LayoutParams(-1, dp(55))
+        )
+
+        addSpace(content, 15)
+        content.addView(
+            label("Après le téléchargement, ouvrez le fichier APK et confirmez son installation.", 12f, muted)
+        )
     }
 
     override fun onPause() {
@@ -944,6 +1085,6 @@ private fun renderMenu() {
         )
 
         setContentView(root)
-        renderPage()
+        checkForMandatoryUpdate()
     }
 }

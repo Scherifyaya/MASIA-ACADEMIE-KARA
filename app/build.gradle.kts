@@ -11,8 +11,26 @@ android {
         applicationId = "com.masia.academiekara"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file(
+                System.getenv("MASIA_KEYSTORE_FILE") ?: "keystore/masia-release.jks"
+            )
+            storePassword = System.getenv("MASIA_STORE_PASSWORD") ?: ""
+            keyAlias = "masia-release"
+            keyPassword = System.getenv("MASIA_KEY_PASSWORD") ?: ""
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
 
     compileOptions {
