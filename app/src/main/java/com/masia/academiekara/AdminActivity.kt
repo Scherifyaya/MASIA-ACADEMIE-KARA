@@ -492,7 +492,7 @@ class AdminActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(16), dp(17), dp(16))
             background = shape(
-                if (MasiaTheme.isNight(this)) Color.rgb(53, 46, 22)
+                if (MasiaTheme.isNight(this@AdminActivity)) Color.rgb(53, 46, 22)
                 else Color.rgb(255, 246, 205),
                 16
             )

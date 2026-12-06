@@ -113,7 +113,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(yellow)
             background = background(
-                if (MasiaTheme.isNight(this)) Color.rgb(55, 48, 25)
+                if (MasiaTheme.isNight(this@MainActivity)) Color.rgb(55, 48, 25)
                 else Color.rgb(255, 246, 205),
                 15
             )
