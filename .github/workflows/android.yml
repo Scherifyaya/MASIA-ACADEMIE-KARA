@@ -2,12 +2,9 @@ name: Build MASIA ACADEMIE KARA APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -80,28 +77,6 @@ jobs:
           name: MASIA-ACADEMIE-KARA-APK
           path: MASIA-ACADEMIE-KARA.apk
           if-no-files-found: error
-
-      - name: Publier GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
-          VERSION_CODE=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' app/build.gradle.kts)
-          TAG="v$VERSION"
-          NOTES="Version officielle $VERSION de MASIA ACADEMIE KARA. versionCode: $VERSION_CODE"
-
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" MASIA-ACADEMIE-KARA.apk \
-              --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$TAG" MASIA-ACADEMIE-KARA.apk \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
-              --title "MASIA ACADEMIE KARA $TAG" \
-              --notes "$NOTES"
-          fi
-
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$NOTES"
 
       - name: Nettoyer la cle temporaire
         if: always()
