@@ -1344,6 +1344,10 @@ class MainActivity : Activity() {
                             }
                         )
 
+                        card.setOnClickListener {
+                            showProfileDetails(item, isStaff, teamNames)
+                        }
+
                         if (imageUrl.startsWith("https://") ||
                             imageUrl.startsWith("http://")) {
 
@@ -1405,6 +1409,200 @@ class MainActivity : Activity() {
                         "Impossible de charger les profils pour le moment."
                     )
                     addRetryButton()
+                }
+            }
+        }
+    }
+
+
+    private fun showProfileDetails(
+        item: org.json.JSONObject,
+        isStaff: Boolean,
+        teamNames: Map<String, String>
+    ) {
+        fun value(key: String): String =
+            item.optString(key, "").takeUnless { it == "null" }?.trim() ?: ""
+
+        val name = value("full_name").ifBlank {
+            if (isStaff) "Membre du staff" else "Joueur MASIA FC"
+        }
+
+        val night = MasiaTheme.isNight(this)
+
+        val glass = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            if (night) {
+                intArrayOf(
+                    Color.argb(238, 31, 34, 42),
+                    Color.argb(246, 15, 17, 22)
+                )
+            } else {
+                intArrayOf(
+                    Color.argb(246, 255, 255, 255),
+                    Color.argb(250, 239, 240, 237)
+                )
+            }
+        ).apply {
+            cornerRadius = dp(24).toFloat()
+            setStroke(
+                dp(1),
+                if (night) Color.argb(115, 255, 255, 255)
+                else Color.argb(150, 190, 155, 30)
+            )
+        }
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(20), dp(18), dp(20))
+            background = glass
+        }
+
+        layout.addView(
+            label(
+                if (isStaff) "MASIA FC  •  PROFIL STAFF"
+                else "MASIA FC  •  PROFIL JOUEUR",
+                11f,
+                yellow,
+                true
+            ).apply {
+                setPadding(0, 0, 0, dp(12))
+            }
+        )
+
+        val photo = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = background(palette.surface, 20, palette.accent)
+            clipToOutline = true
+            contentDescription = "Photo de $name"
+        }
+
+        layout.addView(
+            photo,
+            LinearLayout.LayoutParams(-1, dp(245)).apply {
+                bottomMargin = dp(18)
+            }
+        )
+
+        layout.addView(
+            label(name, 23f, white, true).apply {
+                setPadding(0, 0, 0, dp(5))
+            }
+        )
+
+        val subtitle = if (isStaff) value("role") else value("position")
+        if (subtitle.isNotBlank()) {
+            layout.addView(
+                label(subtitle, 15f, yellow, true).apply {
+                    setPadding(0, 0, 0, dp(12))
+                }
+            )
+        }
+
+        fun addInfo(title: String, contentValue: String) {
+            if (contentValue.isBlank()) return
+
+            val section = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(13), dp(11), dp(13), dp(12))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(
+                        if (night) Color.argb(105, 255, 255, 255)
+                        else Color.argb(155, 255, 255, 255)
+                    )
+                    cornerRadius = dp(15).toFloat()
+                    setStroke(
+                        dp(1),
+                        if (night) Color.argb(45, 255, 255, 255)
+                        else Color.argb(100, 180, 155, 70)
+                    )
+                }
+            }
+
+            section.addView(
+                label(title, 10f, yellow, true).apply {
+                    setPadding(0, 0, 0, dp(5))
+                }
+            )
+
+            section.addView(
+                label(contentValue, 14f, white).apply {
+                    setLineSpacing(dp(3).toFloat(), 1f)
+                }
+            )
+
+            layout.addView(
+                section,
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    topMargin = dp(8)
+                }
+            )
+        }
+
+        if (isStaff) {
+            addInfo("FONCTION", value("role"))
+            addInfo("CATÉGORIES ENCADRÉES", value("coached_categories"))
+            addInfo("EXPÉRIENCE", value("experience"))
+            addInfo("PRÉSENTATION", value("description"))
+            addInfo("DIPLÔMES ET QUALIFICATIONS", value("qualifications"))
+        } else {
+            val jersey = value("jersey_number")
+            addInfo("NUMÉRO", if (jersey.isNotBlank()) "#$jersey" else "")
+            addInfo("POSTE", value("position"))
+            addInfo("ÉQUIPE", teamNames[value("team_id")] ?: "")
+            addInfo("DATE DE NAISSANCE", value("birth_date"))
+
+            val height = value("height_cm")
+            addInfo("TAILLE", if (height.isNotBlank()) "$height cm" else "")
+            addInfo("BIOGRAPHIE", value("bio"))
+        }
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            setBackgroundColor(Color.TRANSPARENT)
+            addView(layout)
+        }
+
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setView(scroll)
+            .setPositiveButton("FERMER", null)
+            .create()
+
+        dialog.show()
+
+        dialog.window?.let { window ->
+            window.setBackgroundDrawable(
+                android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            )
+            window.setDimAmount(0.32f)
+            window.setLayout(
+                (resources.displayMetrics.widthPixels * 0.93).toInt(),
+                (resources.displayMetrics.heightPixels * 0.82).toInt()
+            )
+
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                window.addFlags(
+                    android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                )
+                window.setBackgroundBlurRadius(dp(24))
+            }
+        }
+
+        val imageUrl = value("photo_url")
+        if (imageUrl.startsWith("https://") || imageUrl.startsWith("http://")) {
+            thread {
+                val bitmap = try {
+                    val bytes = downloadImageBytes(imageUrl)
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                } catch (_: Exception) {
+                    null
+                }
+
+                runOnUiThread {
+                    if (dialog.isShowing && bitmap != null) {
+                        photo.setImageBitmap(bitmap)
+                    }
                 }
             }
         }
