@@ -1120,12 +1120,336 @@ class MainActivity : Activity() {
     }
 
 
+    private fun renderProfileSection(
+        sectionTitle: String,
+        table: String,
+        isStaff: Boolean
+    ) {
+        addHeading(
+            sectionTitle,
+            if (isStaff) "Les membres de notre encadrement technique"
+            else "Découvrez les joueurs de MASIA FC"
+        )
+
+        val status = label("Chargement des profils...", 12f, muted)
+        content.addView(status)
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        content.addView(container)
+
+        thread {
+            try {
+                val teamNames = HashMap<String, String>()
+
+                if (!isStaff) {
+                    val teams = SupabaseData.list(
+                        table = "teams",
+                        select = "id,name,category",
+                        order = "name.asc"
+                    )
+
+                    for (i in 0 until teams.length()) {
+                        val team = teams.getJSONObject(i)
+                        val id = team.optString("id", "")
+                        val name = team.optString("name", "")
+                        val category = team.optString("category", "")
+
+                        if (id.isNotBlank() && name.isNotBlank()) {
+                            teamNames[id] = name +
+                                if (category.isNotBlank() && category != "null") {
+                                    " — $category"
+                                } else {
+                                    ""
+                                }
+                        }
+                    }
+                }
+
+                val records = SupabaseData.list(
+                    table = table,
+                    order = "created_at.desc"
+                )
+
+                runOnUiThread {
+                    if (container.parent == null) return@runOnUiThread
+
+                    container.removeAllViews()
+
+                    if (records.length() == 0) {
+                        status.text = "Aucun profil disponible pour le moment."
+                        return@runOnUiThread
+                    }
+
+                    status.text = "${records.length()} profil(s)"
+
+                    for (i in 0 until records.length()) {
+                        val item = records.getJSONObject(i)
+
+                        fun value(key: String): String {
+                            return item.optString(key, "")
+                                .takeUnless { it == "null" }
+                                ?.trim() ?: ""
+                        }
+
+                        val name = value("full_name").ifBlank {
+                            if (isStaff) "Membre du staff" else "Joueur MASIA FC"
+                        }
+
+                        val imageUrl = value("photo_url")
+
+                        val card = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(dp(12), dp(12), dp(12), dp(14))
+                            background = GradientDrawable(
+                                GradientDrawable.Orientation.TL_BR,
+                                intArrayOf(palette.surface, palette.card)
+                            ).apply {
+                                cornerRadius = dp(20).toFloat()
+                                setStroke(dp(1), palette.border)
+                            }
+                            elevation = dp(3).toFloat()
+                        }
+
+                        val row = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                        }
+
+                        val imageFrame = FrameLayout(this).apply {
+                            background = background(palette.surface, 15)
+                            clipToOutline = true
+                        }
+
+                        val placeholder = label(
+                            if (isStaff) "👤" else "⚽",
+                            30f,
+                            yellow,
+                            true
+                        ).apply {
+                            gravity = Gravity.CENTER
+                        }
+
+                        imageFrame.addView(
+                            placeholder,
+                            FrameLayout.LayoutParams(-1, -1)
+                        )
+
+                        row.addView(
+                            imageFrame,
+                            LinearLayout.LayoutParams(dp(108), dp(132)).apply {
+                                rightMargin = dp(12)
+                            }
+                        )
+
+                        val details = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                        }
+
+                        details.addView(
+                            label(name, 16f, white, true).apply {
+                                setLineSpacing(dp(2).toFloat(), 1f)
+                            }
+                        )
+
+                        val separator = View(this).apply {
+                            setBackgroundColor(yellow)
+                        }
+
+                        details.addView(
+                            separator,
+                            LinearLayout.LayoutParams(dp(30), dp(3)).apply {
+                                topMargin = dp(7)
+                                bottomMargin = dp(7)
+                            }
+                        )
+
+                        fun addProfileDetail(caption: String, text: String) {
+                            if (text.isBlank()) return
+
+                            details.addView(
+                                label(caption, 9f, yellow, true).apply {
+                                    setPadding(0, dp(3), 0, 0)
+                                }
+                            )
+
+                            details.addView(
+                                label(text, 12f, white).apply {
+                                    setLineSpacing(dp(2).toFloat(), 1f)
+                                }
+                            )
+                        }
+
+                        if (isStaff) {
+                            addProfileDetail("FONCTION", value("role"))
+                            addProfileDetail("CATÉGORIES ENCADRÉES", value("coached_categories"))
+                            addProfileDetail("EXPÉRIENCE", value("experience"))
+                        } else {
+                            val jersey = value("jersey_number")
+                            if (jersey.isNotBlank()) {
+                                addProfileDetail("NUMÉRO", "#$jersey")
+                            }
+
+                            addProfileDetail("POSTE", value("position"))
+
+                            val teamId = value("team_id")
+                            addProfileDetail(
+                                "ÉQUIPE",
+                                teamNames[teamId] ?: ""
+                            )
+
+                            addProfileDetail("DATE DE NAISSANCE", value("birth_date"))
+
+                            val height = value("height_cm")
+                            addProfileDetail(
+                                "TAILLE",
+                                if (height.isNotBlank()) "$height cm" else ""
+                            )
+                        }
+
+                        row.addView(
+                            details,
+                            LinearLayout.LayoutParams(0, -2, 1f)
+                        )
+
+                        card.addView(row)
+
+                        val biography = if (isStaff) {
+                            value("description")
+                        } else {
+                            value("bio")
+                        }
+
+                        if (biography.isNotBlank()) {
+                            addProfileDetailToCard(
+                                card,
+                                if (isStaff) "PRÉSENTATION" else "BIOGRAPHIE",
+                                biography
+                            )
+                        }
+
+                        if (isStaff) {
+                            addProfileDetailToCard(
+                                card,
+                                "DIPLÔMES ET QUALIFICATIONS",
+                                value("qualifications")
+                            )
+                        }
+
+                        container.addView(
+                            card,
+                            LinearLayout.LayoutParams(-1, -2).apply {
+                                bottomMargin = dp(15)
+                            }
+                        )
+
+                        if (imageUrl.startsWith("https://") ||
+                            imageUrl.startsWith("http://")) {
+
+                            val imageView = ImageView(this).apply {
+                                layoutParams = FrameLayout.LayoutParams(-1, -1)
+                                scaleType = ImageView.ScaleType.CENTER_CROP
+                                contentDescription = name
+                            }
+
+                            thread {
+                                val bitmap = try {
+                                    val bytes = downloadImageBytes(imageUrl)
+
+                                    val bounds = android.graphics.BitmapFactory.Options().apply {
+                                        inJustDecodeBounds = true
+                                    }
+
+                                    android.graphics.BitmapFactory.decodeByteArray(
+                                        bytes, 0, bytes.size, bounds
+                                    )
+
+                                    var sample = 1
+                                    while (
+                                        bounds.outWidth / sample >
+                                        resources.displayMetrics.widthPixels * 2
+                                    ) {
+                                        sample *= 2
+                                    }
+
+                                    val options = android.graphics.BitmapFactory.Options().apply {
+                                        inSampleSize = sample
+                                    }
+
+                                    android.graphics.BitmapFactory.decodeByteArray(
+                                        bytes, 0, bytes.size, options
+                                    )
+                                } catch (_: Exception) {
+                                    null
+                                }
+
+                                runOnUiThread {
+                                    if (imageFrame.parent != null && bitmap != null) {
+                                        imageFrame.removeAllViews()
+                                        imageFrame.addView(
+                                            imageView,
+                                            FrameLayout.LayoutParams(-1, -1)
+                                        )
+                                        imageView.setImageBitmap(bitmap)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    status.text = friendlyLoadError(
+                        e,
+                        "Impossible de charger les profils pour le moment."
+                    )
+                    addRetryButton()
+                }
+            }
+        }
+    }
+
+    private fun addProfileDetailToCard(
+        card: LinearLayout,
+        caption: String,
+        value: String
+    ) {
+        if (value.isBlank()) return
+
+        val detail = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, 0)
+        }
+
+        detail.addView(label(caption, 10f, yellow, true))
+        detail.addView(
+            label(value, 13f, white).apply {
+                setLineSpacing(dp(2).toFloat(), 1f)
+            }
+        )
+
+        card.addView(detail)
+    }
+
     private fun renderTeams() {
-        renderPublicSection("NOS ÉQUIPES", "teams", listOf("category", "description"))
-        renderPublicSection("NOS JOUEURS", "players",
-            listOf("jersey_number", "position", "birth_date", "height_cm", "bio"))
-        renderPublicSection("NOTRE STAFF TECHNIQUE", "staff",
-            listOf("role", "description", "coached_categories", "experience", "qualifications"))
+        renderPublicSection(
+            "NOS ÉQUIPES",
+            "teams",
+            listOf("category", "description")
+        )
+
+        renderProfileSection(
+            "NOS JOUEURS",
+            "players",
+            false
+        )
+
+        renderProfileSection(
+            "NOTRE STAFF TECHNIQUE",
+            "staff",
+            true
+        )
     }
 
 
