@@ -466,7 +466,13 @@ class MainActivity : Activity() {
         table: String,
         fields: List<String>
     ) {
-        addHeading(sectionTitle, "Les informations de MASIA FC")
+        val isNews = table == "news"
+
+        addHeading(
+            sectionTitle,
+            if (isNews) "La vie de notre académie • Actualités et annonces"
+            else "Les informations de MASIA FC"
+        )
 
         val status = label("Chargement...", 12f, muted)
         content.addView(status)
@@ -490,7 +496,11 @@ class MainActivity : Activity() {
                     if (records.length() == 0) {
                         status.text = "Aucune information publiée pour le moment."
                     } else {
-                        status.text = "${records.length()} élément(s)"
+                        status.text = if (isNews) {
+                            "ACTUALITÉS • ${records.length()} publication(s)"
+                        } else {
+                            "${records.length()} élément(s)"
+                        }
 
                         for (i in 0 until records.length()) {
                             val item = records.getJSONObject(i)
@@ -510,29 +520,40 @@ class MainActivity : Activity() {
 
                             val card = LinearLayout(this).apply {
                                 orientation = LinearLayout.VERTICAL
-                                setPadding(dp(12), dp(12), dp(12), dp(15))
+                                setPadding(
+                                    dp(if (isNews) 14 else 12),
+                                    dp(if (isNews) 14 else 12),
+                                    dp(if (isNews) 14 else 12),
+                                    dp(if (isNews) 17 else 15)
+                                )
                                 background = GradientDrawable(
                                     GradientDrawable.Orientation.TL_BR,
                                     intArrayOf(palette.surface, palette.card)
                                 ).apply {
-                                    cornerRadius = dp(20).toFloat()
-                                    setStroke(dp(1), palette.border)
+                                    cornerRadius = dp(if (isNews) 23 else 20).toFloat()
+                                    setStroke(
+                                        dp(1),
+                                        if (isNews) palette.accent else palette.border
+                                    )
                                 }
-                                elevation = dp(2).toFloat()
+                                elevation = dp(if (isNews) 4 else 2).toFloat()
                             }
 
                             if (imageUrl.startsWith("https://") ||
                                 imageUrl.startsWith("http://")) {
 
                                 val imageFrame = FrameLayout(this).apply {
-                                    background = background(palette.surface, 16)
+                                    background = background(
+                                        palette.surface,
+                                        if (isNews) 18 else 16
+                                    )
                                     clipToOutline = true
                                 }
 
                                 val imageView = ImageView(this).apply {
                                     layoutParams = FrameLayout.LayoutParams(
                                         -1,
-                                        dp(185)
+                                        dp(if (isNews) 205 else 185)
                                     )
                                     scaleType = ImageView.ScaleType.CENTER_CROP
                                     setBackgroundColor(palette.surface)
@@ -543,7 +564,10 @@ class MainActivity : Activity() {
 
                                 card.addView(
                                     imageFrame,
-                                    LinearLayout.LayoutParams(-1, dp(185)).apply {
+                                    LinearLayout.LayoutParams(
+                                        -1,
+                                        dp(if (isNews) 205 else 185)
+                                    ).apply {
                                         bottomMargin = dp(14)
                                     }
                                 )
@@ -587,7 +611,12 @@ class MainActivity : Activity() {
                                 }
                             }
 
-                            val titleView = label(title, 17f, white, true).apply {
+                            val titleView = label(
+                                title,
+                                if (isNews) 18f else 17f,
+                                white,
+                                true
+                            ).apply {
                                 typeface = Typeface.create(
                                     "sans-serif",
                                     Typeface.BOLD
@@ -603,7 +632,10 @@ class MainActivity : Activity() {
 
                             card.addView(
                                 separator,
-                                LinearLayout.LayoutParams(dp(35), dp(3)).apply {
+                                LinearLayout.LayoutParams(
+                                    dp(if (isNews) 42 else 35),
+                                    dp(3)
+                                ).apply {
                                     topMargin = dp(9)
                                     bottomMargin = dp(11)
                                 }
