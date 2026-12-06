@@ -71,149 +71,180 @@ class MainActivity : Activity() {
     }
 
     private fun addHeading(title: String, subtitle: String? = null) {
-        val heading = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(2), dp(8), dp(2), dp(7))
-        }
+    val night = MasiaTheme.isNight(this)
 
-        val titleView = TextView(this).apply {
-            text = title.uppercase()
-            textSize = 16f
-            setTextColor(white)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            letterSpacing = 0.045f
-        }
-        heading.addView(titleView)
-
-        if (subtitle != null) {
-            addSpace(heading, 6)
-            val subtitleView = TextView(this).apply {
-                text = subtitle
-                textSize = 12f
-                setTextColor(muted)
-            }
-            heading.addView(subtitleView)
-        }
-
-        addSpace(heading, 10)
-
-        val accent = View(this).apply {
-            setBackgroundColor(yellow)
-        }
-        heading.addView(accent, LinearLayout.LayoutParams(dp(42), dp(3)))
-
-        content.addView(heading)
-        addSpace(content, 10)
+    val heading = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(3), dp(12), dp(3), dp(8))
     }
+
+    val titleView = TextView(this).apply {
+        text = title.uppercase()
+        textSize = 15f
+        setTextColor(white)
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        letterSpacing = 0.055f
+    }
+    heading.addView(titleView)
+
+    if (subtitle != null) {
+        addSpace(heading, 5)
+        heading.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 12f
+            setTextColor(muted)
+        })
+    }
+
+    addSpace(heading, 11)
+
+    val accentLine = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    accentLine.addView(View(this), LinearLayout.LayoutParams(dp(38), dp(3)).apply {
+        setMargins(0, 0, dp(7), 0)
+    }.also {
+        // La barre principale reprend l'accent du thème.
+    })
+
+    accentLine.getChildAt(0).setBackgroundColor(yellow)
+
+    accentLine.addView(View(this).apply {
+        setBackgroundColor(if (night) Color.rgb(75, 67, 48) else Color.rgb(232, 218, 174))
+    }, LinearLayout.LayoutParams(dp(25), dp(1)))
+
+    heading.addView(accentLine)
+    content.addView(heading)
+    addSpace(content, 7)
+}
 
     private fun addCard(
-        icon: String,
-        title: String,
-        description: String,
-        action: (() -> Unit)? = null
-    ) {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(15), dp(16), dp(14), dp(16))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(palette.surface, palette.card)
-            ).apply {
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), palette.border)
-            }
-            elevation = dp(3).toFloat()
+    icon: String,
+    title: String,
+    description: String,
+    action: (() -> Unit)? = null
+) {
+    val night = MasiaTheme.isNight(this)
 
-            if (action != null) {
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { action() }
-            }
-        }
+    val card = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(15), dp(17), dp(14), dp(17))
 
-        val symbol = TextView(this).apply {
-            text = icon
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(yellow)
-            background = background(
-                if (MasiaTheme.isNight(this@MainActivity))
-                    Color.rgb(59, 51, 27)
-                else
-                    Color.rgb(255, 245, 199),
-                16
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                if (night) Color.rgb(35, 36, 39) else Color.rgb(255, 255, 252),
+                if (night) Color.rgb(23, 25, 30) else Color.rgb(246, 245, 239)
+            )
+        ).apply {
+            cornerRadius = dp(23).toFloat()
+            setStroke(
+                dp(1),
+                if (night) Color.rgb(105, 88, 48) else Color.rgb(221, 198, 126)
             )
         }
-        card.addView(symbol, LinearLayout.LayoutParams(dp(53), dp(53)))
 
-        val texts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), 0, dp(5), 0)
-        }
-
-        texts.addView(label(title, 15f, white, true))
-        addSpace(texts, 6)
-        texts.addView(label(description, 12f, muted))
-
-        card.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        elevation = dp(5).toFloat()
 
         if (action != null) {
-            card.addView(label("›", 28f, yellow, true))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
         }
-
-        content.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(12)
-        })
     }
+
+    val symbol = TextView(this).apply {
+        text = icon
+        textSize = 24f
+        gravity = Gravity.CENTER
+        setTextColor(yellow)
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                if (night) Color.rgb(76, 63, 29) else Color.rgb(255, 247, 211),
+                if (night) Color.rgb(43, 39, 29) else Color.rgb(255, 239, 174)
+            )
+        ).apply {
+            cornerRadius = dp(17).toFloat()
+            setStroke(dp(1), if (night) Color.rgb(125, 101, 48) else Color.rgb(229, 202, 116))
+        }
+    }
+
+    card.addView(symbol, LinearLayout.LayoutParams(dp(55), dp(55)))
+
+    val texts = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(14), 0, dp(5), 0)
+    }
+
+    texts.addView(label(title, 15f, white, true))
+    addSpace(texts, 6)
+    texts.addView(label(description, 12f, muted))
+
+    card.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+
+    if (action != null) {
+        card.addView(label("›", 29f, yellow, true))
+    }
+
+    content.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+        bottomMargin = dp(13)
+    })
+}
 
     private fun addStat(number: String, caption: String, parent: LinearLayout) {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(5), dp(18), dp(5), dp(18))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(palette.surface, palette.card)
-            ).apply {
-                cornerRadius = dp(19).toFloat()
-                setStroke(
-                    dp(1),
-                    if (MasiaTheme.isNight(this@MainActivity))
-                        Color.rgb(104, 88, 48)
-                    else
-                        Color.rgb(218, 190, 112)
-                )
-            }
-            elevation = dp(2).toFloat()
+    val night = MasiaTheme.isNight(this)
+
+    val box = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(dp(5), dp(19), dp(5), dp(19))
+
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                if (night) Color.rgb(37, 38, 40) else Color.rgb(255, 255, 252),
+                if (night) Color.rgb(22, 24, 29) else Color.rgb(245, 244, 237)
+            )
+        ).apply {
+            cornerRadius = dp(21).toFloat()
+            setStroke(
+                dp(1),
+                if (night) Color.rgb(111, 92, 48) else Color.rgb(222, 199, 126)
+            )
         }
-
-        val value = TextView(this).apply {
-            text = number
-            textSize = 18f
-            setTextColor(yellow)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            gravity = Gravity.CENTER
-            maxLines = 1
-        }
-        box.addView(value)
-
-        addSpace(box, 7)
-
-        val labelView = TextView(this).apply {
-            text = caption
-            textSize = 10f
-            setTextColor(muted)
-            gravity = Gravity.CENTER
-            maxLines = 1
-        }
-        box.addView(labelView)
-
-        parent.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply {
-            marginEnd = dp(7)
-        })
+        elevation = dp(4).toFloat()
     }
+
+    box.addView(TextView(this).apply {
+        text = number
+        textSize = 18f
+        setTextColor(yellow)
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        gravity = Gravity.CENTER
+        maxLines = 1
+    })
+
+    addSpace(box, 7)
+
+    box.addView(TextView(this).apply {
+        text = caption.uppercase()
+        textSize = 9f
+        setTextColor(muted)
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        maxLines = 1
+        letterSpacing = 0.04f
+    })
+
+    parent.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply {
+        marginEnd = dp(7)
+    })
+}
 
     private fun addHeader() {
         val header = LinearLayout(this).apply {
@@ -271,76 +302,85 @@ class MainActivity : Activity() {
     }
 
     private fun addWelcome() {
-        val hero = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(21), dp(25), dp(21), dp(24))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
+    val night = MasiaTheme.isNight(this)
+
+    val hero = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(22), dp(26), dp(22), dp(25))
+
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            if (night) {
                 intArrayOf(
-                    Color.rgb(91, 72, 19),
-                    Color.rgb(48, 42, 27),
-                    Color.rgb(20, 22, 27)
+                    Color.rgb(66, 55, 29),
+                    Color.rgb(37, 35, 29),
+                    Color.rgb(18, 21, 27)
                 )
-            ).apply {
-                cornerRadius = dp(26).toFloat()
-                setStroke(dp(1), Color.rgb(150, 121, 48))
+            } else {
+                intArrayOf(
+                    Color.rgb(255, 249, 224),
+                    Color.rgb(247, 240, 216),
+                    Color.rgb(235, 233, 224)
+                )
             }
-            elevation = dp(6).toFloat()
+        ).apply {
+            cornerRadius = dp(27).toFloat()
+            setStroke(
+                dp(1),
+                if (night) Color.rgb(160, 130, 57) else Color.rgb(213, 180, 91)
+            )
         }
-
-        val eyebrow = TextView(this).apply {
-            text = "✦  ACADÉMIE DE FOOTBALL  •  KARA"
-            textSize = 10f
-            setTextColor(Color.rgb(255, 220, 112))
-            typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = 0.08f
-        }
-        hero.addView(eyebrow)
-
-        addSpace(hero, 17)
-
-        val title = TextView(this).apply {
-            text = "FORMER LES TALENTS.\nCONSTRUIRE L'AVENIR."
-            textSize = 25f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            setLineSpacing(dp(3).toFloat(), 1f)
-            letterSpacing = 0.015f
-        }
-        hero.addView(title)
-
-        addSpace(hero, 13)
-
-        val description = TextView(this).apply {
-            text = "Depuis 2018, nous accompagnons les jeunes talents de Kara dans leur passion du football."
-            textSize = 13f
-            setTextColor(Color.rgb(222, 218, 207))
-            setLineSpacing(dp(3).toFloat(), 1f)
-        }
-        hero.addView(description)
-
-        addSpace(hero, 21)
-
-        val separator = View(this).apply {
-            setBackgroundColor(Color.rgb(133, 108, 49))
-        }
-        hero.addView(separator, LinearLayout.LayoutParams(-1, dp(1)))
-
-        addSpace(hero, 13)
-
-        val slogan = TextView(this).apply {
-            text = "RIGUEUR  •  SOUMISSION  •  LA RAGE DE LA VICTOIRE"
-            textSize = 9f
-            setTextColor(Color.rgb(255, 220, 112))
-            typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = 0.035f
-        }
-        hero.addView(slogan)
-
-        content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(22)
-        })
+        elevation = dp(7).toFloat()
     }
+
+    hero.addView(TextView(this).apply {
+        text = "✦  ACADÉMIE DE FOOTBALL  •  KARA"
+        textSize = 10f
+        setTextColor(if (night) Color.rgb(255, 220, 112) else Color.rgb(151, 112, 14))
+        typeface = Typeface.DEFAULT_BOLD
+        letterSpacing = 0.08f
+    })
+
+    addSpace(hero, 19)
+
+    hero.addView(TextView(this).apply {
+        text = "FORMER LES TALENTS.\nCONSTRUIRE L'AVENIR."
+        textSize = 25f
+        setTextColor(if (night) Color.WHITE else Color.rgb(31, 31, 29))
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        setLineSpacing(dp(4).toFloat(), 1f)
+        letterSpacing = 0.015f
+    })
+
+    addSpace(hero, 14)
+
+    hero.addView(TextView(this).apply {
+        text = "Depuis 2018, nous accompagnons les jeunes talents de Kara dans leur passion du football."
+        textSize = 13f
+        setTextColor(if (night) Color.rgb(224, 220, 208) else Color.rgb(83, 81, 73))
+        setLineSpacing(dp(3).toFloat(), 1f)
+    })
+
+    addSpace(hero, 22)
+
+    hero.addView(View(this).apply {
+        setBackgroundColor(if (night) Color.rgb(133, 108, 49) else Color.rgb(205, 177, 105))
+    }, LinearLayout.LayoutParams(-1, dp(1)))
+
+    addSpace(hero, 14)
+
+    hero.addView(TextView(this).apply {
+        text = "RIGUEUR  •  SOUMISSION  •  LA RAGE DE LA VICTOIRE"
+        textSize = 9f
+        setTextColor(if (night) Color.rgb(255, 220, 112) else Color.rgb(145, 108, 15))
+        typeface = Typeface.DEFAULT_BOLD
+        letterSpacing = 0.035f
+    })
+
+    content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply {
+        bottomMargin = dp(22)
+    })
+}
 
     private fun renderHome() {
         addWelcome()
