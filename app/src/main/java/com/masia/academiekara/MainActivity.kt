@@ -73,15 +73,37 @@ class MainActivity : Activity() {
     private fun addHeading(title: String, subtitle: String? = null) {
         val heading = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(2), dp(5), dp(2), dp(5))
+            setPadding(dp(2), dp(8), dp(2), dp(7))
         }
-        heading.addView(label(title.uppercase(), 18f, white, true))
+
+        val titleView = TextView(this).apply {
+            text = title.uppercase()
+            textSize = 16f
+            setTextColor(white)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            letterSpacing = 0.045f
+        }
+        heading.addView(titleView)
+
         if (subtitle != null) {
-            addSpace(heading, 5)
-            heading.addView(label(subtitle, 12f, muted))
+            addSpace(heading, 6)
+            val subtitleView = TextView(this).apply {
+                text = subtitle
+                textSize = 12f
+                setTextColor(muted)
+            }
+            heading.addView(subtitleView)
         }
+
+        addSpace(heading, 10)
+
+        val accent = View(this).apply {
+            setBackgroundColor(yellow)
+        }
+        heading.addView(accent, LinearLayout.LayoutParams(dp(42), dp(3)))
+
         content.addView(heading)
-        addSpace(content, 12)
+        addSpace(content, 10)
     }
 
     private fun addCard(
@@ -93,15 +115,16 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(15), dp(15), dp(14), dp(15))
+            setPadding(dp(15), dp(16), dp(14), dp(16))
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(palette.surface, palette.card)
             ).apply {
-                cornerRadius = dp(19).toFloat()
+                cornerRadius = dp(20).toFloat()
                 setStroke(dp(1), palette.border)
             }
             elevation = dp(3).toFloat()
+
             if (action != null) {
                 isClickable = true
                 isFocusable = true
@@ -111,32 +134,37 @@ class MainActivity : Activity() {
 
         val symbol = TextView(this).apply {
             text = icon
-            textSize = 24f
+            textSize = 23f
             gravity = Gravity.CENTER
             setTextColor(yellow)
             background = background(
-                if (MasiaTheme.isNight(this@MainActivity)) Color.rgb(55, 48, 25)
-                else Color.rgb(255, 246, 205),
-                15
+                if (MasiaTheme.isNight(this@MainActivity))
+                    Color.rgb(59, 51, 27)
+                else
+                    Color.rgb(255, 245, 199),
+                16
             )
         }
-        card.addView(symbol, LinearLayout.LayoutParams(dp(51), dp(51)))
+        card.addView(symbol, LinearLayout.LayoutParams(dp(53), dp(53)))
 
         val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(13), 0, dp(5), 0)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), 0, dp(5), 0)
         }
+
         texts.addView(label(title, 15f, white, true))
-        addSpace(texts, 5)
+        addSpace(texts, 6)
         texts.addView(label(description, 12f, muted))
+
         card.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
 
         if (action != null) {
-            card.addView(label("›", 27f, yellow, true))
+            card.addView(label("›", 28f, yellow, true))
         }
 
         content.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(11)
+            bottomMargin = dp(12)
         })
     }
 
@@ -144,18 +172,44 @@ class MainActivity : Activity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(6), dp(16), dp(6), dp(16))
+            setPadding(dp(5), dp(18), dp(5), dp(18))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(palette.surface, palette.card)
             ).apply {
-                cornerRadius = dp(17).toFloat()
-                setStroke(dp(1), palette.border)
+                cornerRadius = dp(19).toFloat()
+                setStroke(
+                    dp(1),
+                    if (MasiaTheme.isNight(this@MainActivity))
+                        Color.rgb(104, 88, 48)
+                    else
+                        Color.rgb(218, 190, 112)
+                )
             }
+            elevation = dp(2).toFloat()
         }
-        box.addView(label(number, 18f, yellow, true))
-        addSpace(box, 5)
-        box.addView(label(caption, 10f, muted))
+
+        val value = TextView(this).apply {
+            text = number
+            textSize = 18f
+            setTextColor(yellow)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            maxLines = 1
+        }
+        box.addView(value)
+
+        addSpace(box, 7)
+
+        val labelView = TextView(this).apply {
+            text = caption
+            textSize = 10f
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+            maxLines = 1
+        }
+        box.addView(labelView)
+
         parent.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply {
             marginEnd = dp(7)
         })
@@ -219,39 +273,72 @@ class MainActivity : Activity() {
     private fun addWelcome() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(22), dp(20), dp(21))
+            setPadding(dp(21), dp(25), dp(21), dp(24))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(
-                    Color.rgb(83, 66, 17),
-                    Color.rgb(43, 38, 26),
-                    Color.rgb(25, 27, 31)
+                    Color.rgb(91, 72, 19),
+                    Color.rgb(48, 42, 27),
+                    Color.rgb(20, 22, 27)
                 )
             ).apply {
-                cornerRadius = dp(24).toFloat()
-                setStroke(dp(1), Color.rgb(119, 99, 42))
+                cornerRadius = dp(26).toFloat()
+                setStroke(dp(1), Color.rgb(150, 121, 48))
             }
-            elevation = dp(5).toFloat()
+            elevation = dp(6).toFloat()
         }
 
-        hero.addView(label("⚽  ACADÉMIE DE FOOTBALL • KARA", 10f, yellow, true))
-        addSpace(hero, 13)
-        hero.addView(label("FORMER LES TALENTS.\nCONSTRUIRE L'AVENIR.", 23f, white, true))
-        addSpace(hero, 11)
-        hero.addView(label(
-            "Depuis 2018, nous accompagnons les jeunes talents de Kara dans leur passion du football.",
-            13f, Color.rgb(215, 211, 198)
-        ))
+        val eyebrow = TextView(this).apply {
+            text = "✦  ACADÉMIE DE FOOTBALL  •  KARA"
+            textSize = 10f
+            setTextColor(Color.rgb(255, 220, 112))
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.08f
+        }
+        hero.addView(eyebrow)
+
         addSpace(hero, 17)
 
-        val slogan = label(
-            "RIGUEUR  •  SOUMISSION  •  LA RAGE DE LA VICTOIRE",
-            9f, yellow, true
-        )
+        val title = TextView(this).apply {
+            text = "FORMER LES TALENTS.\nCONSTRUIRE L'AVENIR."
+            textSize = 25f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setLineSpacing(dp(3).toFloat(), 1f)
+            letterSpacing = 0.015f
+        }
+        hero.addView(title)
+
+        addSpace(hero, 13)
+
+        val description = TextView(this).apply {
+            text = "Depuis 2018, nous accompagnons les jeunes talents de Kara dans leur passion du football."
+            textSize = 13f
+            setTextColor(Color.rgb(222, 218, 207))
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        hero.addView(description)
+
+        addSpace(hero, 21)
+
+        val separator = View(this).apply {
+            setBackgroundColor(Color.rgb(133, 108, 49))
+        }
+        hero.addView(separator, LinearLayout.LayoutParams(-1, dp(1)))
+
+        addSpace(hero, 13)
+
+        val slogan = TextView(this).apply {
+            text = "RIGUEUR  •  SOUMISSION  •  LA RAGE DE LA VICTOIRE"
+            textSize = 9f
+            setTextColor(Color.rgb(255, 220, 112))
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.035f
+        }
         hero.addView(slogan)
 
         content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(20)
+            bottomMargin = dp(22)
         })
     }
 
