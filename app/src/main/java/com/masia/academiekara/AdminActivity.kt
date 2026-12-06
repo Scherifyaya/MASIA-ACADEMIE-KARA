@@ -429,23 +429,34 @@ class AdminActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(15), dp(15), dp(15), dp(15))
-            background = shape(panel, 16)
+            setPadding(dp(17), dp(16), dp(17), dp(16))
+            background = GradientDrawable().apply {
+                setColor(panel)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), palette.surface)
+            }
             isClickable = true
             isFocusable = true
+            elevation = dp(2).toFloat()
+
             setOnClickListener {
                 when (title) {
                     "Photos" -> showMediaForm("PHOTO")
                     "Vidéos" -> showMediaForm("VIDEO")
                     "Actualités" -> openDataModule("news")
+
                     "Gestion des publications" -> {
                         val token = session?.accessToken
                         if (token != null) {
-                            val intent = Intent(this@AdminActivity, AdminPublicationsActivity::class.java)
+                            val intent = Intent(
+                                this@AdminActivity,
+                                AdminPublicationsActivity::class.java
+                            )
                             intent.putExtra("access_token", token)
                             startActivity(intent)
                         }
                     }
+
                     "Équipes" -> openDataModule("teams")
                     "Joueurs" -> openDataModule("players")
                     "Palmarès" -> openDataModule("trophies")
@@ -455,27 +466,49 @@ class AdminActivity : Activity() {
                     "Événements" -> openDataModule("events")
                     "FAQ" -> openDataModule("faq")
                     "Informations générales" -> openDataModule("academy_info")
-                    else -> Toast.makeText(this@AdminActivity, "Module indisponible", Toast.LENGTH_LONG).show()
+
+                    else -> Toast.makeText(
+                        this@AdminActivity,
+                        "Module indisponible",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }
 
-        card.addView(text(icon, 25f, yellow, true))
+        val iconBox = TextView(this).apply {
+            text = icon
+            textSize = 25f
+            gravity = Gravity.CENTER
+            background = shape(palette.surface, 14)
+        }
+
+        card.addView(
+            iconBox,
+            LinearLayout.LayoutParams(dp(55), dp(55))
+        )
 
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(13), 0, 0, 0)
+            setPadding(dp(14), 0, dp(5), 0)
         }
 
         details.addView(text(title, 15f, white, true))
         details.addView(text(description, 11f, muted))
 
-        card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-        card.addView(text("›", 25f, yellow, true))
+        card.addView(
+            details,
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
 
-        page.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(11)
-        })
+        card.addView(text("›", 27f, yellow, true))
+
+        page.addView(
+            card,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(12)
+            }
+        )
     }
 
     private fun showDashboard() {
