@@ -38,9 +38,26 @@ class AdminDataActivity : Activity() {
     private fun config(): List<Field> = when (module) {
         "news" -> listOf(Field("title","Titre"),Field("content","Contenu"),Field("image_url","URL image"),Field("category","Catégorie"),Field("published","Publié","bool"))
         "teams" -> listOf(Field("name","Nom équipe"),Field("category","Catégorie"),Field("description","Description"),Field("photo_url","URL photo"))
-        "players" -> listOf(Field("full_name","Nom complet"),Field("team_id","Équipe"),Field("jersey_number","Numéro","number"),Field("position","Poste"),Field("photo_url","URL photo"),Field("birth_date","Date de naissance"))
+        "players" -> listOf(
+            Field("full_name","Nom complet"),
+            Field("team_id","Équipe"),
+            Field("jersey_number","Numéro","number"),
+            Field("position","Poste"),
+            Field("photo_url","URL photo"),
+            Field("birth_date","Date de naissance"),
+            Field("height_cm","Taille en centimètres","number"),
+            Field("bio","Biographie")
+        )
         "trophies" -> listOf(Field("title","Titre"),Field("competition","Compétition"),Field("year","Année","number"),Field("description","Description"),Field("photo_url","URL photo"))
-        "staff" -> listOf(Field("full_name","Nom complet"),Field("role","Fonction"),Field("description","Description"),Field("photo_url","URL photo"))
+        "staff" -> listOf(
+            Field("full_name","Nom complet"),
+            Field("role","Fonction"),
+            Field("description","Description"),
+            Field("photo_url","URL photo"),
+            Field("coached_categories","Catégories encadrées (ex : U10, U13, U15)"),
+            Field("experience","Expérience"),
+            Field("qualifications","Diplômes et qualifications")
+        )
         "links" -> listOf(Field("title","Titre"),Field("url","Adresse URL"),Field("description","Description"))
         "matches" -> listOf(Field("home_team","Équipe domicile"),Field("away_team","Équipe visiteuse"),Field("competition","Compétition"),Field("match_date","Date ISO 8601"),Field("venue","Stade"),Field("status","UPCOMING / LIVE / COMPLETED / CANCELLED"),Field("home_score","Score domicile","number"),Field("away_score","Score visiteur","number"),Field("summary","Résumé"),Field("published","Publié","bool"))
         "events" -> listOf(Field("title","Titre"),Field("description","Description"),Field("event_date","Date ISO 8601"),Field("location","Lieu"),Field("image_url","URL image"),Field("published","Publié","bool"))
@@ -266,7 +283,15 @@ class AdminDataActivity : Activity() {
                         cornerRadius = dp(11).toFloat()
                         setStroke(dp(1), palette.border)
                     }
-                    setSingleLine(field.key != "content" && field.key != "description" && field.key != "summary" && field.key != "reponse")
+                    setSingleLine(
+                        field.key != "content" &&
+                        field.key != "description" &&
+                        field.key != "summary" &&
+                        field.key != "reponse" &&
+                        field.key != "bio" &&
+                        field.key != "experience" &&
+                        field.key != "qualifications"
+                    )
                     if (field.type == "number") inputType = 2
                     setText(existing?.optString(field.key)?.takeUnless { it == "null" } ?: "")
                 }
@@ -447,6 +472,14 @@ class AdminDataActivity : Activity() {
                     Toast.makeText(
                         this,
                         field.label + " : entre un nombre entier positif.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return
+                }
+                if (field.key == "height_cm" && number !in 50..250) {
+                    Toast.makeText(
+                        this,
+                        "La taille doit être comprise entre 50 et 250 cm.",
                         Toast.LENGTH_LONG
                     ).show()
                     return

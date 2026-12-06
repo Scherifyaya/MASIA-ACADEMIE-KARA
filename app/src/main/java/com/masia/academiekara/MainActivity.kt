@@ -426,7 +426,28 @@ class MainActivity : Activity() {
                             fields.forEach { field ->
                                 val value = item.optString(field, "")
                                 if (value.isNotBlank() && value != "null") {
-                                    card.addView(label(value, 12f, muted))
+                                    val fieldLabel = when (field) {
+                                        "category" -> "Catégorie"
+                                        "description" -> "Description"
+                                        "jersey_number" -> "Numéro"
+                                        "position" -> "Poste"
+                                        "birth_date" -> "Date de naissance"
+                                        "height_cm" -> "Taille"
+                                        "bio" -> "Biographie"
+                                        "role" -> "Fonction"
+                                        "coached_categories" -> "Catégories encadrées"
+                                        "experience" -> "Expérience"
+                                        "qualifications" -> "Diplômes et qualifications"
+                                        else -> field
+                                    }
+                                    val displayValue = if (field == "height_cm") {
+                                        "$value cm"
+                                    } else {
+                                        value
+                                    }
+                                    card.addView(
+                                        label("$fieldLabel : $displayValue", 12f, muted)
+                                    )
                                 }
                             }
                             container.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
@@ -834,9 +855,9 @@ class MainActivity : Activity() {
     private fun renderTeams() {
         renderPublicSection("NOS ÉQUIPES", "teams", listOf("category", "description"))
         renderPublicSection("NOS JOUEURS", "players",
-            listOf("jersey_number", "position", "birth_date"))
+            listOf("jersey_number", "position", "birth_date", "height_cm", "bio"))
         renderPublicSection("NOTRE STAFF TECHNIQUE", "staff",
-            listOf("role", "description"))
+            listOf("role", "description", "coached_categories", "experience", "qualifications"))
     }
 
 
