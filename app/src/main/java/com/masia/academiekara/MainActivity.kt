@@ -140,7 +140,7 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun addStat(number: String, caption: String) {
+    private fun addStat(number: String, caption: String, parent: LinearLayout) {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -156,7 +156,7 @@ class MainActivity : Activity() {
         box.addView(label(number, 18f, yellow, true))
         addSpace(box, 5)
         box.addView(label(caption, 10f, muted))
-        content.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply {
+        parent.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply {
             marginEnd = dp(7)
         })
     }
@@ -259,9 +259,9 @@ class MainActivity : Activity() {
         addWelcome()
         addHeading("ACADEMIE EN UN COUP D'OEIL", "Notre histoire et notre identité")
         val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        addStat("2018", "Fondation")
-        addStat("KARA", "Togo")
-        addStat("U9–U20", "Formation")
+        addStat("2018", "Fondation", stats)
+        addStat("KARA", "Togo", stats)
+        addStat("U9–U20", "Formation", stats)
         content.addView(stats)
         addSpace(content, 22)
         addHeading("EXPLOREZ MASIA FC", "Les moments forts de notre académie")
