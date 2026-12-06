@@ -149,56 +149,225 @@ class AdminPublicationsActivity : Activity() {
         }
     }
 
+    private fun roundedBackground(
+        fill: Int,
+        stroke: Int = palette.border,
+        radius: Int = 20
+    ): android.graphics.drawable.GradientDrawable {
+        return android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = dp(radius).toFloat()
+            setColor(fill)
+            setStroke(dp(1), stroke)
+        }
+    }
+
+    private fun actionButton(
+        value: String,
+        backgroundColor: Int,
+        foregroundColor: Int,
+        action: () -> Unit
+    ): Button {
+        return Button(this).apply {
+            text = value
+            textSize = 12f
+            isAllCaps = false
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(foregroundColor)
+            backgroundTintList =
+                android.content.res.ColorStateList.valueOf(backgroundColor)
+            setOnClickListener { action() }
+            minHeight = dp(46)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+    }
+
     private fun addPublicationCard(item: JSONObject) {
         val id = item.optString("id")
         val title = item.optString("title", "Sans titre")
         val description = item.optString("description", "")
         val type = item.optString("media_type", "MEDIA")
+        val mediaUrl = item.optString("media_url", "")
         val published = item.optBoolean("published", false)
+        val isVideo = type.equals("VIDEO", true)
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(13), dp(12), dp(13), dp(12))
-            setBackgroundColor(palette.card)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = roundedBackground(palette.card, palette.accent, 22)
+            elevation = dp(4).toFloat()
         }
 
         val params = LinearLayout.LayoutParams(-1, -2)
-        params.bottomMargin = dp(12)
+        params.bottomMargin = dp(16)
         listContainer.addView(card, params)
 
-        card.addView(text(
-            if (type.equals("VIDEO", true)) "🎬 VIDÉO" else "📸 PHOTO",
+        val typeLabel = text(
+            if (isVideo) "🎬  CONTENU VIDÉO" else "📸  CONTENU PHOTO",
             12f,
             palette.accent,
             true
-        ))
-        card.addView(text(title, 17f, palette.text, true))
+        )
+        card.addView(typeLabel)
+
+        if (isVideo) {
+            val videoPreview = TextView(this).apply {
+                text = "▶\n\nAPERÇU VIDÉO"
+                textSize = 17f
+                gravity = Gravity.CENTER
+                setTextColor(palette.accent)
+                setTypeface(null, Typeface.BOLD)
+                background = roundedBackground(palette.surface, palette.border, 18)
+            }
+            card.addView(
+                videoPreview,
+                LinearLayout.LayoutParams(-1, dp(165)).apply {
+                    bottomMargin = dp(12)
+                }
+            )
+        } else {
+            val preview = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = roundedBackground(palette.surface, palette.border, 18)
+                setImageResource(android.R.drawable.ic_menu_gallery)
+                clipToOutline = true
+            }
+            card.addView(
+                preview,
+                LinearLayout.LayoutParams(-1, dp(190)).apply {
+                    bottomMargin = dp(12)
+                }
+            )
+            loadPhotoPreview(mediaUrl, preview)
+        }
+
+        card.addView(text(title, 18f, palette.text, true))
 
         if (description.isNotBlank() && description != "null") {
-            card.addView(text(description, 13f, palette.muted))
+            card.addView(
+                text(description, 13f, palette.muted).apply {
+                    maxLines = 5
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }
+            )
         }
 
-        card.addView(text(
-            if (published) "● PUBLIÉE" else "○ MASQUÉE",
-            12f,
-            if (published) Color.rgb(40, 170, 100) else palette.muted,
-            true
-        ))
-
-        val editButton = button("MODIFIER") {
-            showEditDialog(item)
+        val statusLabel = TextView(this).apply {
+            text = if (published) "●  PUBLICATION EN LIGNE" else "○  PUBLICATION MASQUÉE"
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(
+                if (published) Color.rgb(40, 170, 100) else palette.muted
+            )
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = roundedBackground(
+                palette.surface,
+                if (published) Color.rgb(40, 170, 100) else palette.border,
+                14
+            )
         }
-        card.addView(editButton)
+        card.addView(
+            statusLabel,
+            LinearLayout.LayoutParams(-2, -2).apply {
+                topMargin = dp(12)
+                bottomMargin = dp(12)
+            }
+        )
 
-        card.addView(button(
-            if (published) "MASQUER LA PUBLICATION" else "REPUBLIER"
-        ) {
-            changePublicationStatus(id, !published)
-        })
+        card.addView(
+            actionButton(
+                "✏️  MODIFIER LA PUBLICATION",
+                palette.surface,
+                palette.text
+            ) {
+                showEditDialog(item)
+            },
+            LinearLayout.LayoutParams(-1, dp(48)).apply {
+                bottomMargin = dp(8)
+            }
+        )
 
-        card.addView(button("SUPPRIMER DÉFINITIVEMENT") {
-            confirmDelete(item)
-        })
+        card.addView(
+            actionButton(
+                if (published) "MASQUER LA PUBLICATION" else "REPUBLIER",
+                palette.accent,
+                palette.accentText
+            ) {
+                changePublicationStatus(id, !published)
+            },
+            LinearLayout.LayoutParams(-1, dp(48)).apply {
+                bottomMargin = dp(8)
+            }
+        )
+
+        card.addView(
+            actionButton(
+                "SUPPRIMER DÉFINITIVEMENT",
+                Color.rgb(145, 42, 38),
+                Color.WHITE
+            ) {
+                confirmDelete(item)
+            },
+            LinearLayout.LayoutParams(-1, dp(48))
+        )
+    }
+
+    private fun loadPhotoPreview(
+        imageUrl: String,
+        imageView: ImageView
+    ) {
+        if (imageUrl.isBlank() || imageUrl == "null") return
+
+        thread {
+            try {
+                val connection = java.net.URL(imageUrl)
+                    .openConnection() as java.net.HttpURLConnection
+
+                val bitmap = try {
+                    connection.connectTimeout = 12000
+                    connection.readTimeout = 15000
+
+                    if (connection.responseCode !in 200..299) {
+                        throw Exception("Image indisponible")
+                    }
+
+                    if (connection.contentLength > 8 * 1024 * 1024) {
+                        throw Exception("Image trop volumineuse")
+                    }
+
+                    connection.inputStream.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var total = 0
+
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count == -1) break
+                            total += count
+                            if (total > 8 * 1024 * 1024) {
+                                throw Exception("Image trop volumineuse")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+
+                        val bytes = output.toByteArray()
+                        android.graphics.BitmapFactory.decodeByteArray(
+                            bytes, 0, bytes.size
+                        )
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+
+                runOnUiThread {
+                    if (!isFinishing && imageView.parent != null && bitmap != null) {
+                        imageView.setImageBitmap(bitmap)
+                    }
+                }
+            } catch (_: Exception) {
+                // L'aperçu reste sur son icône si le téléchargement échoue.
+            }
+        }
     }
 
     private fun showEditDialog(item: JSONObject) {
