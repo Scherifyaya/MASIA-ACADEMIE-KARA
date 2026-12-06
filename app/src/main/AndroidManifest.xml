@@ -8,6 +8,7 @@
         android:label="MASIA ACADÉMIE KARA"
         android:usesCleartextTraffic="false">
         <activity android:name=".AdminDataActivity" android:exported="false" />
+        <activity android:name=".AdminPublicationsActivity" android:exported="false" />
         <activity android:name=".AdminActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"

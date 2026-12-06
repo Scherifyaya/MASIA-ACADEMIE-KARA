@@ -438,6 +438,14 @@ class AdminActivity : Activity() {
                     "Photos" -> showMediaForm("PHOTO")
                     "Vidéos" -> showMediaForm("VIDEO")
                     "Actualités" -> openDataModule("news")
+                    "Gestion des publications" -> {
+                        val token = session?.accessToken
+                        if (token != null) {
+                            val intent = Intent(this@AdminActivity, AdminPublicationsActivity::class.java)
+                            intent.putExtra("access_token", token)
+                            startActivity(intent)
+                        }
+                    }
                     "Équipes" -> openDataModule("teams")
                     "Joueurs" -> openDataModule("players")
                     "Palmarès" -> openDataModule("trophies")
@@ -519,6 +527,7 @@ class AdminActivity : Activity() {
         space(15)
 
         addDashboardCard("📰", "Actualités", "Publier et gérer les annonces")
+        addDashboardCard("🗂️", "Gestion des publications", "Modifier, masquer ou supprimer photos et vidéos")
         addDashboardCard("📸", "Photos", "Gérer les albums et les images")
         addDashboardCard("🎬", "Vidéos", "Gérer les vidéos de l'académie")
         addDashboardCard("⚽", "Équipes", "Gérer les catégories sportives")

@@ -162,6 +162,28 @@ object SupabaseMedia {
         deleteStorageFile(fileName, accessToken)
     }
 
+    fun isGalleryMediaUrl(publicUrl: String): Boolean {
+        val prefix = "$BASE_URL/storage/v1/object/public/masia-media/"
+        if (!publicUrl.startsWith(prefix)) return false
+
+        val fileName = publicUrl.substring(prefix.length)
+        val pattern = Regex(
+            "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.(jpg|jpeg|png|webp|gif|mp4|webm|mov|3gp|m4v)$",
+            RegexOption.IGNORE_CASE
+        )
+        return pattern.matches(fileName)
+    }
+
+    fun deleteGalleryMediaFile(publicUrl: String, accessToken: String) {
+        if (!isGalleryMediaUrl(publicUrl)) {
+            throw Exception("Fichier de galerie non reconnu. Suppression refusée.")
+        }
+
+        val marker = "/storage/v1/object/public/masia-media/"
+        val fileName = publicUrl.substringAfter(marker)
+        deleteStorageFile(fileName, accessToken)
+    }
+
     fun uploadImage(
         context: Context,
         uri: Uri,
