@@ -427,6 +427,7 @@ class MainActivity : Activity() {
         fields: List<String>
     ) {
         addHeading(sectionTitle, "Les informations de MASIA FC")
+
         val status = label("Chargement...", 12f, muted)
         content.addView(status)
 
@@ -441,6 +442,7 @@ class MainActivity : Activity() {
                     table = table,
                     order = if (table == "academy_info") "updated_at.desc" else "created_at.desc"
                 )
+
                 runOnUiThread {
                     if (container.parent == null) return@runOnUiThread
                     container.removeAllViews()
@@ -448,34 +450,63 @@ class MainActivity : Activity() {
                     if (records.length() == 0) {
                         status.text = "Aucune information publiée pour le moment."
                     } else {
-                        status.text = records.length().toString() + " élément(s)"
+                        status.text = "${records.length()} élément(s)"
+
                         for (i in 0 until records.length()) {
                             val item = records.getJSONObject(i)
+
                             val title = item.optString(
                                 "title",
-                                item.optString("name", item.optString("full_name", "MASIA FC"))
+                                item.optString(
+                                    "name",
+                                    item.optString("full_name", "MASIA FC")
+                                )
                             )
-                            val card = LinearLayout(this).apply {
-                                orientation = LinearLayout.VERTICAL
-                                setPadding(dp(14), dp(12), dp(14), dp(12))
-                                background = background(panel, 16)
-                            }
+
                             val imageUrl = item.optString(
                                 "photo_url",
                                 item.optString("image_url", "")
                             )
 
+                            val card = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(12), dp(12), dp(12), dp(15))
+                                background = GradientDrawable(
+                                    GradientDrawable.Orientation.TL_BR,
+                                    intArrayOf(palette.surface, palette.card)
+                                ).apply {
+                                    cornerRadius = dp(20).toFloat()
+                                    setStroke(dp(1), palette.border)
+                                }
+                                elevation = dp(2).toFloat()
+                            }
+
                             if (imageUrl.startsWith("https://") ||
                                 imageUrl.startsWith("http://")) {
+
+                                val imageFrame = FrameLayout(this).apply {
+                                    background = background(palette.surface, 16)
+                                    clipToOutline = true
+                                }
+
                                 val imageView = ImageView(this).apply {
-                                    layoutParams = LinearLayout.LayoutParams(-1, dp(180)).apply {
-                                        bottomMargin = dp(12)
-                                    }
+                                    layoutParams = FrameLayout.LayoutParams(
+                                        -1,
+                                        dp(185)
+                                    )
                                     scaleType = ImageView.ScaleType.CENTER_CROP
                                     setBackgroundColor(palette.surface)
                                     contentDescription = title
                                 }
-                                card.addView(imageView)
+
+                                imageFrame.addView(imageView)
+
+                                card.addView(
+                                    imageFrame,
+                                    LinearLayout.LayoutParams(-1, dp(185)).apply {
+                                        bottomMargin = dp(14)
+                                    }
+                                )
 
                                 thread {
                                     val bitmap = try {
@@ -484,18 +515,23 @@ class MainActivity : Activity() {
                                         val bounds = android.graphics.BitmapFactory.Options().apply {
                                             inJustDecodeBounds = true
                                         }
+
                                         android.graphics.BitmapFactory.decodeByteArray(
                                             bytes, 0, bytes.size, bounds
                                         )
 
                                         var sample = 1
-                                        while (bounds.outWidth / sample > resources.displayMetrics.widthPixels * 2) {
+                                        while (
+                                            bounds.outWidth / sample >
+                                            resources.displayMetrics.widthPixels * 2
+                                        ) {
                                             sample *= 2
                                         }
 
                                         val options = android.graphics.BitmapFactory.Options().apply {
                                             inSampleSize = sample
                                         }
+
                                         android.graphics.BitmapFactory.decodeByteArray(
                                             bytes, 0, bytes.size, options
                                         )
@@ -511,43 +547,102 @@ class MainActivity : Activity() {
                                 }
                             }
 
-                            card.addView(label(title, 16f, white, true))
+                            val titleView = label(title, 17f, white, true).apply {
+                                typeface = Typeface.create(
+                                    "sans-serif",
+                                    Typeface.BOLD
+                                )
+                                letterSpacing = 0.01f
+                            }
+
+                            card.addView(titleView)
+
+                            val separator = View(this).apply {
+                                setBackgroundColor(yellow)
+                            }
+
+                            card.addView(
+                                separator,
+                                LinearLayout.LayoutParams(dp(35), dp(3)).apply {
+                                    topMargin = dp(9)
+                                    bottomMargin = dp(11)
+                                }
+                            )
+
                             fields.forEach { field ->
                                 val value = item.optString(field, "")
+
                                 if (value.isNotBlank() && value != "null") {
                                     val fieldLabel = when (field) {
-                                        "category" -> "Catégorie"
-                                        "description" -> "Description"
-                                        "jersey_number" -> "Numéro"
-                                        "position" -> "Poste"
-                                        "birth_date" -> "Date de naissance"
-                                        "height_cm" -> "Taille"
-                                        "bio" -> "Biographie"
-                                        "role" -> "Fonction"
-                                        "coached_categories" -> "Catégories encadrées"
-                                        "experience" -> "Expérience"
-                                        "qualifications" -> "Diplômes et qualifications"
-                                        else -> field
+                                        "category" -> "CATÉGORIE"
+                                        "description" -> "DESCRIPTION"
+                                        "jersey_number" -> "NUMÉRO"
+                                        "position" -> "POSTE"
+                                        "birth_date" -> "DATE DE NAISSANCE"
+                                        "height_cm" -> "TAILLE"
+                                        "bio" -> "BIOGRAPHIE"
+                                        "role" -> "FONCTION"
+                                        "coached_categories" -> "CATÉGORIES ENCADRÉES"
+                                        "experience" -> "EXPÉRIENCE"
+                                        "qualifications" -> "DIPLÔMES ET QUALIFICATIONS"
+                                        "competition" -> "COMPÉTITION"
+                                        "year" -> "ANNÉE"
+                                        "home_team" -> "ÉQUIPE DOMICILE"
+                                        "away_team" -> "ÉQUIPE EXTÉRIEURE"
+                                        "match_date" -> "DATE DU MATCH"
+                                        "event_date" -> "DATE"
+                                        "location" -> "LIEU"
+                                        "phone" -> "TÉLÉPHONE"
+                                        "tiktok" -> "TIKTOK"
+                                        "founded_year" -> "ANNÉE DE FONDATION"
+                                        "status" -> "STATUT"
+                                        "home_score" -> "SCORE DOMICILE"
+                                        "away_score" -> "SCORE EXTÉRIEUR"
+                                        "summary" -> "RÉSUMÉ"
+                                        "content" -> "CONTENU"
+                                        else -> field.replace("_", " ").uppercase()
                                     }
+
                                     val displayValue = if (field == "height_cm") {
                                         "$value cm"
                                     } else {
                                         value
                                     }
-                                    card.addView(
-                                        label("$fieldLabel : $displayValue", 12f, muted)
+
+                                    val detail = LinearLayout(this).apply {
+                                        orientation = LinearLayout.VERTICAL
+                                        setPadding(0, dp(5), 0, dp(5))
+                                    }
+
+                                    detail.addView(
+                                        label(fieldLabel, 10f, yellow, true)
                                     )
+
+                                    detail.addView(
+                                        label(displayValue, 13f, white).apply {
+                                            setLineSpacing(dp(2).toFloat(), 1f)
+                                        }
+                                    )
+
+                                    card.addView(detail)
                                 }
                             }
-                            container.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
-                                bottomMargin = dp(12)
-                            })
+
+                            container.addView(
+                                card,
+                                LinearLayout.LayoutParams(-1, -2).apply {
+                                    bottomMargin = dp(15)
+                                }
+                            )
                         }
                     }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = friendlyLoadError(e, "Impossible de charger les informations pour le moment.")
+                    status.text = friendlyLoadError(
+                        e,
+                        "Impossible de charger les informations pour le moment."
+                    )
                     addRetryButton()
                 }
             }
@@ -559,7 +654,7 @@ class MainActivity : Activity() {
             listOf("competition", "year", "description"))
     }
 
-        private fun renderMedia() {
+    private fun renderMedia() {
         addHeading("NOS MÉDIAS", "Les images et vidéos de la famille MASIA")
 
         val status = label("Chargement des publications...", 13f, muted)
