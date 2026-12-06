@@ -1110,13 +1110,23 @@ private fun renderMenu() {
 
         tabNames.forEachIndexed { index, name ->
             val active = index == selectedTab
+            val activeColor = if (MasiaTheme.isNight(this@MainActivity))
+                yellow
+            else
+                Color.rgb(115, 86, 0)
 
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setPadding(dp(3), dp(9), dp(3), dp(8))
                 background = if (active) {
-                    background(Color.rgb(65, 55, 24), 16)
+                    background(
+                        if (MasiaTheme.isNight(this@MainActivity))
+                            Color.rgb(65, 55, 24)
+                        else
+                            Color.rgb(255, 244, 196),
+                        16
+                    )
                 } else {
                     background(Color.TRANSPARENT, 16)
                 }
@@ -1128,14 +1138,14 @@ private fun renderMenu() {
             item.addView(label(
                 tabIcons[index],
                 if (active) 23f else 21f,
-                if (active) yellow else muted,
+                if (active) activeColor else muted,
                 true
             ).apply { gravity = Gravity.CENTER })
 
             item.addView(label(
                 name,
                 9f,
-                if (active) yellow else muted,
+                if (active) activeColor else muted,
                 active
             ).apply {
                 gravity = Gravity.CENTER
