@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -26,10 +27,11 @@ class AdminDataActivity : Activity() {
     private val fields = mutableListOf<EditText>()
     private val checks = mutableMapOf<Int, CheckBox>()
 
-    private val yellow = Color.rgb(255, 214, 0)
-    private val white = Color.WHITE
-    private val muted = Color.LTGRAY
-    private val panel = Color.rgb(29, 31, 36)
+    private val palette get() = MasiaTheme.colors(this)
+    private val yellow get() = palette.accent
+    private val white get() = palette.text
+    private val muted get() = palette.muted
+    private val panel get() = palette.card
 
     private data class Field(val key: String, val label: String, val type: String = "text")
 
@@ -73,7 +75,7 @@ class AdminDataActivity : Activity() {
     private fun button(title: String, action: () -> Unit) {
         val b = Button(this)
         b.text = title
-        b.setTextColor(Color.BLACK)
+        b.setTextColor(palette.accentText)
         b.setBackgroundColor(yellow)
         b.setOnClickListener { action() }
         root.addView(b, LinearLayout.LayoutParams(-1, -2).apply {
@@ -86,7 +88,7 @@ class AdminDataActivity : Activity() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(25))
-            setBackgroundColor(Color.rgb(13, 14, 17))
+            setBackgroundColor(palette.background)
         }
         val scroll = ScrollView(this)
         scroll.addView(root)
@@ -97,6 +99,7 @@ class AdminDataActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        MasiaTheme.applySystemBars(this)
         module = intent.getStringExtra("module") ?: ""
         token = intent.getStringExtra("access_token") ?: ""
         if (token.isBlank() || config().isEmpty()) {
@@ -198,10 +201,23 @@ class AdminDataActivity : Activity() {
                         }
                         val edit = Button(this).apply {
                             text = "MODIFIER"
+                            isAllCaps = false
+                            setTextColor(palette.text)
+                            background = GradientDrawable().apply {
+                                setColor(palette.surface)
+                                cornerRadius = dp(10).toFloat()
+                                setStroke(dp(1), palette.border)
+                            }
                             setOnClickListener { showForm(item) }
                         }
                         val delete = Button(this).apply {
                             text = "SUPPRIMER"
+                            isAllCaps = false
+                            setTextColor(Color.WHITE)
+                            background = GradientDrawable().apply {
+                                setColor(palette.error)
+                                cornerRadius = dp(10).toFloat()
+                            }
                             setOnClickListener { confirmDelete(id) }
                         }
                         actions.addView(edit, LinearLayout.LayoutParams(0, -2, 1f))
@@ -244,6 +260,12 @@ class AdminDataActivity : Activity() {
                     setTextColor(white)
                     setHintTextColor(muted)
                     hint = field.label
+                    setPadding(dp(12), dp(12), dp(12), dp(12))
+                    background = GradientDrawable().apply {
+                        setColor(palette.surface)
+                        cornerRadius = dp(11).toFloat()
+                        setStroke(dp(1), palette.border)
+                    }
                     setSingleLine(field.key != "content" && field.key != "description" && field.key != "summary" && field.key != "reponse")
                     if (field.type == "number") inputType = 2
                     setText(existing?.optString(field.key)?.takeUnless { it == "null" } ?: "")

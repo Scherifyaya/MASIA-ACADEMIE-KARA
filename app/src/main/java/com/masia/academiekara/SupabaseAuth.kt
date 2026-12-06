@@ -15,7 +15,11 @@ object SupabaseAuth {
 
     data class Session(
         val accessToken: String,
-        val role: String
+        val role: String,
+        val email: String,
+        val fullName: String,
+        val active: Boolean,
+        val createdAt: String
     )
 
     fun login(email: String, password: String): Session {
@@ -39,7 +43,7 @@ object SupabaseAuth {
         val userId = auth.getJSONObject("user").getString("id")
 
         val profileResponse = request(
-            "/rest/v1/profiles?id=eq.$userId&select=role,active",
+            "/rest/v1/profiles?id=eq.$userId&select=full_name,role,active,created_at",
             "GET",
             null,
             token
@@ -62,7 +66,14 @@ object SupabaseAuth {
             throw Exception("Accès refusé : compte non administrateur.")
         }
 
-        return Session(token, role)
+        return Session(
+            accessToken = token,
+            role = role,
+            email = auth.optString("email", email),
+            fullName = profile.optString("full_name"),
+            active = profile.optBoolean("active", false),
+            createdAt = profile.optString("created_at")
+        )
     }
 
     fun verifyAdmin(accessToken: String): String {

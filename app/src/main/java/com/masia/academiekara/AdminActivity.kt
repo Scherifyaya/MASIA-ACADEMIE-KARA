@@ -17,11 +17,12 @@ import kotlin.concurrent.thread
 
 class AdminActivity : Activity() {
 
-    private val yellow = Color.rgb(255, 214, 0)
-    private val black = Color.rgb(13, 14, 17)
-    private val panel = Color.rgb(29, 31, 36)
-    private val white = Color.WHITE
-    private val muted = Color.rgb(175, 179, 188)
+    private val palette get() = MasiaTheme.colors(this)
+    private val yellow get() = palette.accent
+    private val black get() = palette.background
+    private val panel get() = palette.card
+    private val white get() = palette.text
+    private val muted get() = palette.muted
 
     private var session: SupabaseAuth.Session? = null
     private lateinit var page: LinearLayout
@@ -73,7 +74,7 @@ class AdminActivity : Activity() {
             text = title
             textSize = 14f
             isAllCaps = false
-            setTextColor(black)
+            setTextColor(palette.accentText)
             typeface = Typeface.DEFAULT_BOLD
             background = shape(yellow, 15)
             setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -101,7 +102,7 @@ class AdminActivity : Activity() {
             setTextColor(white)
             setHintTextColor(muted)
             setPadding(dp(15), dp(13), dp(15), dp(13))
-            background = shape(Color.rgb(38, 40, 46), 13)
+            background = shape(palette.surface, 13)
             inputType = if (password) {
                 InputType.TYPE_CLASS_TEXT or
                     InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -126,8 +127,7 @@ class AdminActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = black
-        window.navigationBarColor = black
+        MasiaTheme.applySystemBars(this)
         showLogin()
     }
 
@@ -491,7 +491,11 @@ class AdminActivity : Activity() {
         val roleBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(16), dp(17), dp(16))
-            background = shape(Color.rgb(53, 46, 22), 16)
+            background = shape(
+                if (MasiaTheme.isNight(this)) Color.rgb(53, 46, 22)
+                else Color.rgb(255, 246, 205),
+                16
+            )
         }
 
         roleBox.addView(text("SESSION ADMINISTRATEUR ACTIVE", 11f, yellow, true))
@@ -503,6 +507,12 @@ class AdminActivity : Activity() {
         })
 
         page.addView(roleBox)
+        space(14)
+
+        addButton("👤  MON PROFIL") {
+            showProfile()
+        }
+
         space(23)
 
         page.addView(text("GESTION DE L'ACADÉMIE", 16f, yellow, true))
@@ -547,4 +557,72 @@ class AdminActivity : Activity() {
             setPadding(0, dp(15), 0, dp(10))
         })
     }
+
+    private fun showProfile() {
+        val currentSession = session ?: run {
+            showLogin()
+            return
+        }
+
+        preparePage()
+        addBrand()
+
+        page.addView(text("MON PROFIL", 22f, white, true))
+        space(8)
+        page.addView(text(
+            "Informations de votre compte administrateur MASIA.",
+            13f, muted
+        ))
+        space(22)
+
+        val avatar = text("FC", 26f, palette.accentText, true).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(yellow)
+            }
+        }
+
+        page.addView(avatar, LinearLayout.LayoutParams(dp(76), dp(76)))
+        space(18)
+
+        val displayName = currentSession.fullName.ifBlank {
+            "Administrateur MASIA"
+        }
+
+        page.addView(text(displayName, 20f, white, true))
+        space(6)
+        page.addView(text(currentSession.email, 13f, muted))
+        space(24)
+
+        addProfileDetail("NOM COMPLET", displayName)
+        addProfileDetail("ADRESSE E-MAIL", currentSession.email)
+        addProfileDetail("RÔLE", currentSession.role)
+        addProfileDetail(
+            "STATUT DU COMPTE",
+            if (currentSession.active) "ACTIF" else "INACTIF"
+        )
+        addProfileDetail(
+            "DATE DE CRÉATION",
+            currentSession.createdAt.substringBefore("T")
+                .ifBlank { "Non renseignée" }
+        )
+
+        space(18)
+
+        addButton("RETOUR AU TABLEAU DE BORD") {
+            showDashboard()
+        }
+    }
+
+    private fun addProfileDetail(label: String, value: String) {
+        page.addView(text(label, 11f, muted, true))
+        space(5)
+        page.addView(text(
+            value.ifBlank { "Non renseigné" },
+            15f, white, true
+        ))
+        space(16)
+    }
+
 }

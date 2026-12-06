@@ -5,6 +5,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 data class AcademyMedia(
+    val id: String,
     val title: String,
     val description: String,
     val mediaUrl: String,
@@ -22,7 +23,7 @@ object SupabaseMediaReader {
 
     fun getPublished(): List<AcademyMedia> {
         val url = URL(
-            "$BASE_URL/rest/v1/media?select=title,description,media_url,media_type,category&published=eq.true&order=created_at.desc"
+            "$BASE_URL/rest/v1/media?select=id,title,description,media_url,media_type,category&published=eq.true&order=created_at.desc"
         )
 
         val connection = url.openConnection() as HttpURLConnection
@@ -56,6 +57,7 @@ object SupabaseMediaReader {
 
                 results.add(
                     AcademyMedia(
+                        id = item.getString("id"),
                         title = item.optString("title"),
                         description = item.optString("description"),
                         mediaUrl = item.optString("media_url"),

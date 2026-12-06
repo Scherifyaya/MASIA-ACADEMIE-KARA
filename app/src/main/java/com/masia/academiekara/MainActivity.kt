@@ -14,11 +14,12 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
 
-    private val yellow = Color.rgb(255, 214, 0)
-    private val black = Color.rgb(13, 14, 17)
-    private val panel = Color.rgb(29, 31, 36)
-    private val white = Color.WHITE
-    private val muted = Color.rgb(175, 179, 188)
+    private val palette get() = MasiaTheme.colors(this)
+    private val yellow get() = palette.accent
+    private val black get() = palette.background
+    private val panel get() = palette.card
+    private val white get() = palette.text
+    private val muted get() = palette.muted
     private val magenta = Color.rgb(181, 28, 130)
 
     private lateinit var content: LinearLayout
@@ -68,12 +69,17 @@ class MainActivity : Activity() {
     }
 
     private fun addHeading(title: String, subtitle: String? = null) {
-        content.addView(label(title, 21f, yellow, true))
-        if (subtitle != null) {
-            addSpace(content, 5)
-            content.addView(label(subtitle, 13f, muted))
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), dp(5), dp(2), dp(5))
         }
-        addSpace(content, 14)
+        heading.addView(label(title.uppercase(), 18f, white, true))
+        if (subtitle != null) {
+            addSpace(heading, 5)
+            heading.addView(label(subtitle, 12f, muted))
+        }
+        content.addView(heading)
+        addSpace(content, 12)
     }
 
     private fun addCard(
@@ -85,8 +91,15 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(15), dp(16), dp(15), dp(16))
-            background = background(panel, 18, Color.rgb(54, 57, 64))
+            setPadding(dp(15), dp(15), dp(14), dp(15))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(palette.surface, palette.card)
+            ).apply {
+                cornerRadius = dp(19).toFloat()
+                setStroke(dp(1), palette.border)
+            }
+            elevation = dp(3).toFloat()
             if (action != null) {
                 isClickable = true
                 isFocusable = true
@@ -96,17 +109,20 @@ class MainActivity : Activity() {
 
         val symbol = TextView(this).apply {
             text = icon
-            textSize = 25f
+            textSize = 24f
             gravity = Gravity.CENTER
             setTextColor(yellow)
-            background = background(Color.rgb(49, 45, 28), 14)
+            background = background(
+                if (MasiaTheme.isNight(this)) Color.rgb(55, 48, 25)
+                else Color.rgb(255, 246, 205),
+                15
+            )
         }
-
-        card.addView(symbol, LinearLayout.LayoutParams(dp(52), dp(52)))
+        card.addView(symbol, LinearLayout.LayoutParams(dp(51), dp(51)))
 
         val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(13), 0, 0, 0)
+            setPadding(dp(13), 0, dp(5), 0)
         }
         texts.addView(label(title, 15f, white, true))
         addSpace(texts, 5)
@@ -118,7 +134,7 @@ class MainActivity : Activity() {
         }
 
         content.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(10)
+            bottomMargin = dp(11)
         })
     }
 
@@ -126,12 +142,18 @@ class MainActivity : Activity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(13), dp(8), dp(13))
-            background = background(panel, 15)
+            setPadding(dp(6), dp(16), dp(6), dp(16))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(palette.surface, palette.card)
+            ).apply {
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), palette.border)
+            }
         }
-        box.addView(label(number, 20f, yellow, true))
-        addSpace(box, 4)
-        box.addView(label(caption, 11f, muted))
+        box.addView(label(number, 18f, yellow, true))
+        addSpace(box, 5)
+        box.addView(label(caption, 10f, muted))
         content.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply {
             marginEnd = dp(7)
         })
@@ -141,7 +163,7 @@ class MainActivity : Activity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(5), 0, dp(20))
+            setPadding(0, dp(7), 0, dp(18))
         }
 
         val logoFrame = FrameLayout(this).apply {
@@ -151,6 +173,7 @@ class MainActivity : Activity() {
                 setStroke(dp(2), yellow)
             }
             clipToOutline = true
+            elevation = dp(4).toFloat()
         }
 
         val logo = ImageView(this).apply {
@@ -159,54 +182,71 @@ class MainActivity : Activity() {
             setPadding(dp(5), dp(5), dp(5), dp(5))
         }
         logoFrame.addView(logo, FrameLayout.LayoutParams(-1, -1))
-
-        header.addView(logoFrame, LinearLayout.LayoutParams(dp(58), dp(58)))
+        header.addView(logoFrame, LinearLayout.LayoutParams(dp(55), dp(55)))
 
         val identity = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(11), 0, 0, 0)
         }
-        identity.addView(label("MASIA ACADÉMIE", 17f, yellow, true))
-        addSpace(identity, 3)
-        identity.addView(label("KARA • TOGO  |  DEPUIS 2018", 10f, muted))
+        identity.addView(label("MASIA ACADÉMIE", 16f, yellow, true))
+        addSpace(identity, 4)
+        identity.addView(label("KARA • TOGO  |  DEPUIS 2018", 9f, muted))
         header.addView(identity, LinearLayout.LayoutParams(0, -2, 1f))
 
         val badge = TextView(this).apply {
-            text = "FC"
-            textSize = 13f
+            text = "👤"
+            contentDescription = "Profil et menu administration"
+            textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(black)
             gravity = Gravity.CENTER
-            background = background(yellow, 50)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(yellow)
+                setStroke(dp(2), Color.rgb(255, 239, 153))
+            }
+            elevation = dp(4).toFloat()
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { selectTab(4) }
         }
-        header.addView(badge, LinearLayout.LayoutParams(dp(38), dp(38)))
-
+        header.addView(badge, LinearLayout.LayoutParams(dp(42), dp(42)))
         content.addView(header)
     }
 
     private fun addWelcome() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(19), dp(20), dp(19), dp(20))
+            setPadding(dp(20), dp(22), dp(20), dp(21))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(65, 54, 17), Color.rgb(34, 31, 25), panel)
-            ).apply { cornerRadius = dp(22).toFloat() }
+                intArrayOf(
+                    Color.rgb(83, 66, 17),
+                    Color.rgb(43, 38, 26),
+                    Color.rgb(25, 27, 31)
+                )
+            ).apply {
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(1), Color.rgb(119, 99, 42))
+            }
+            elevation = dp(5).toFloat()
         }
 
-        hero.addView(label("LA PASSION NOUS UNIT ⚽", 11f, yellow, true))
-        addSpace(hero, 9)
-        hero.addView(label("Bienvenue dans la famille MASIA !", 21f, white, true))
-        addSpace(hero, 9)
+        hero.addView(label("⚽  ACADÉMIE DE FOOTBALL • KARA", 10f, yellow, true))
+        addSpace(hero, 13)
+        hero.addView(label("FORMER LES TALENTS.\nCONSTRUIRE L'AVENIR.", 23f, white, true))
+        addSpace(hero, 11)
         hero.addView(label(
             "Depuis 2018, nous accompagnons les jeunes talents de Kara dans leur passion du football.",
-            13f, muted
+            13f, Color.rgb(215, 211, 198)
         ))
-        addSpace(hero, 13)
-        hero.addView(label(
-            "RIGUEUR • SOUMISSION • LA RAGE DE LA VICTOIRE",
-            10f, yellow, true
-        ))
+        addSpace(hero, 17)
+
+        val slogan = label(
+            "RIGUEUR  •  SOUMISSION  •  LA RAGE DE LA VICTOIRE",
+            9f, yellow, true
+        )
+        hero.addView(slogan)
 
         content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(20)
@@ -343,7 +383,7 @@ class MainActivity : Activity() {
                                         bottomMargin = dp(12)
                                     }
                                     scaleType = ImageView.ScaleType.CENTER_CROP
-                                    setBackgroundColor(Color.rgb(38, 40, 45))
+                                    setBackgroundColor(palette.surface)
                                     contentDescription = title
                                 }
                                 card.addView(imageView)
@@ -454,7 +494,7 @@ class MainActivity : Activity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = background(panel, 18, Color.rgb(54, 57, 64))
+            background = background(panel, 18, palette.border)
         }
 
         val isVideo = item.mediaType.equals("VIDEO", ignoreCase = true)
@@ -463,7 +503,7 @@ class MainActivity : Activity() {
             val imageView = ImageView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(-1, dp(220))
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(Color.rgb(38, 40, 45))
+                setBackgroundColor(palette.surface)
                 contentDescription = item.title
             }
             card.addView(imageView)
@@ -499,15 +539,28 @@ class MainActivity : Activity() {
                 }
             }
         } else {
-            val frame = android.widget.FrameLayout(this).apply {
-                layoutParams = LinearLayout.LayoutParams(-1, dp(220))
+            val frame = object : android.widget.FrameLayout(this) {
+                override fun onMeasure(
+                    widthMeasureSpec: Int,
+                    heightMeasureSpec: Int
+                ) {
+                    val width = android.view.View.MeasureSpec.getSize(widthMeasureSpec)
+                    val height = (width * 16f / 9f).toInt()
+                    val exactHeight = android.view.View.MeasureSpec.makeMeasureSpec(
+                        height,
+                        android.view.View.MeasureSpec.EXACTLY
+                    )
+                    super.onMeasure(widthMeasureSpec, exactHeight)
+                }
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(-1, -2)
                 setBackgroundColor(Color.BLACK)
             }
 
             val thumbnail = ImageView(this).apply {
                 layoutParams = android.widget.FrameLayout.LayoutParams(-1, -1)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(Color.rgb(25, 27, 32))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setBackgroundColor(Color.BLACK)
                 contentDescription = "Aperçu vidéo : ${item.title}"
             }
 
@@ -515,6 +568,7 @@ class MainActivity : Activity() {
                 layoutParams = android.widget.FrameLayout.LayoutParams(-1, -1)
                 visibility = View.GONE
                 useController = true
+                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                 setShutterBackgroundColor(Color.BLACK)
             }
 
@@ -646,6 +700,10 @@ class MainActivity : Activity() {
             card.addView(category)
         }
 
+        if (isVideo) {
+            addVideoLikeControls(card, item)
+        }
+
         parent.addView(
             card,
             LinearLayout.LayoutParams(-1, -2).apply {
@@ -654,7 +712,95 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun addVideoLikeControls(
+        card: LinearLayout,
+        item: AcademyMedia
+    ) {
+        val likeButton = label(
+            "♡  Chargement des likes...",
+            14f,
+            yellow,
+            true
+        ).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = background(palette.surface, 22, palette.border)
+            isEnabled = false
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Aimer cette vidéo"
+        }
 
+        card.addView(
+            likeButton,
+            LinearLayout.LayoutParams(-2, -2).apply {
+                topMargin = dp(12)
+            }
+        )
+
+        var visitorId: String? = null
+
+        thread {
+            try {
+                val id = SupabaseLikes.getVisitorId(this@MainActivity)
+                val status = SupabaseLikes.getStatus(item.id, id)
+
+                runOnUiThread {
+                    if (likeButton.parent != null) {
+                        visitorId = id
+                        likeButton.text = if (status.liked) {
+                            "♥  ${status.likeCount} J'aime"
+                        } else {
+                            "♡  ${status.likeCount} J'aime"
+                        }
+                        likeButton.isEnabled = true
+                    }
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    if (likeButton.parent != null) {
+                        likeButton.text = "♡  Likes indisponibles"
+                        likeButton.isEnabled = false
+                    }
+                }
+            }
+        }
+
+        likeButton.setOnClickListener {
+            val id = visitorId
+            if (id.isNullOrBlank()) return@setOnClickListener
+
+            likeButton.isEnabled = false
+
+            thread {
+                try {
+                    val status = SupabaseLikes.toggleLike(item.id, id)
+
+                    runOnUiThread {
+                        if (likeButton.parent != null) {
+                            likeButton.text = if (status.liked) {
+                                "♥  ${status.likeCount} J'aime"
+                            } else {
+                                "♡  ${status.likeCount} J'aime"
+                            }
+                            likeButton.isEnabled = true
+                        }
+                    }
+                } catch (_: Exception) {
+                    runOnUiThread {
+                        if (likeButton.parent != null) {
+                            likeButton.isEnabled = true
+                        }
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Impossible d'enregistrer le like. Réessayez.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }
+    }
 
     private fun friendlyLoadError(e: Exception, fallback: String): String {
         var cause: Throwable? = e
@@ -767,6 +913,20 @@ class MainActivity : Activity() {
 
 private fun renderMenu() {
         addHeading("MENU", "Informations et services de l'académie")
+
+        addHeading("APPARENCE", "Choisissez le thème de l'application")
+        addCard("🌙", "Sombre MASIA", "Noir, blanc et or") {
+            MasiaTheme.setMode(this, MasiaTheme.DARK)
+            recreate()
+        }
+        addCard("☀️", "Clair", "Interface lumineuse") {
+            MasiaTheme.setMode(this, MasiaTheme.LIGHT)
+            recreate()
+        }
+        addCard("⚙️", "Automatique", "Suit le thème de votre téléphone") {
+            MasiaTheme.setMode(this, MasiaTheme.SYSTEM)
+            recreate()
+        }
         addCard("ℹ️", "À propos de MASIA FC", "Notre histoire, nos valeurs et notre mission") {
             selectTab(0)
         }
@@ -847,9 +1007,9 @@ private fun renderMenu() {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(3), dp(8), dp(3), dp(8))
+                setPadding(dp(3), dp(9), dp(3), dp(8))
                 background = if (active) {
-                    background(Color.rgb(59, 51, 19), 16)
+                    background(Color.rgb(65, 55, 24), 16)
                 } else {
                     background(Color.TRANSPARENT, 16)
                 }
@@ -860,7 +1020,7 @@ private fun renderMenu() {
 
             item.addView(label(
                 tabIcons[index],
-                if (index == 0) 24f else 21f,
+                if (active) 23f else 21f,
                 if (active) yellow else muted,
                 true
             ).apply { gravity = Gravity.CENTER })
@@ -872,7 +1032,7 @@ private fun renderMenu() {
                 active
             ).apply {
                 gravity = Gravity.CENTER
-                setPadding(0, dp(3), 0, 0)
+                setPadding(0, dp(4), 0, 0)
             })
 
             navigation.addView(
@@ -1045,9 +1205,7 @@ private fun renderMenu() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = black
-        window.navigationBarColor = black
-        window.decorView.systemUiVisibility = 0
+        MasiaTheme.applySystemBars(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1072,7 +1230,7 @@ private fun renderMenu() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(5), dp(4), dp(5), dp(4))
-            background = background(Color.rgb(25, 27, 32), 24, Color.rgb(61, 63, 69))
+            background = background(palette.navigation, 24, palette.border)
             elevation = dp(8).toFloat()
         }
 
