@@ -89,6 +89,159 @@ class AdminDataActivity : Activity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
+
+    private fun addNewsCard(item: JSONObject, id: String, title: String) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = GradientDrawable().apply {
+                setColor(palette.card)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), palette.border)
+            }
+            elevation = dp(4).toFloat()
+        }
+
+        val metadata = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val category = item.optString("category")
+            .takeUnless { it.isBlank() || it == "null" } ?: "ACTUALITÉ"
+
+        val categoryView = TextView(this).apply {
+            text = category.uppercase()
+            textSize = 11f
+            setTextColor(palette.accentText)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = GradientDrawable().apply {
+                setColor(yellow)
+                cornerRadius = dp(20).toFloat()
+            }
+        }
+
+        val published = item.optBoolean("published", true)
+        val statusView = TextView(this).apply {
+            text = if (published) "● PUBLIÉE" else "● MASQUÉE"
+            textSize = 11f
+            setTextColor(if (published) yellow else palette.error)
+            setPadding(dp(9), dp(6), dp(9), dp(6))
+        }
+
+        metadata.addView(categoryView)
+        metadata.addView(statusView)
+        card.addView(metadata)
+
+        val imageUrl = item.optString("image_url")
+        if (imageUrl.startsWith("https://") || imageUrl.startsWith("http://")) {
+            val preview = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(palette.surface)
+            }
+            card.addView(preview, LinearLayout.LayoutParams(-1, dp(175)).apply {
+                topMargin = dp(12)
+            })
+            loadNewsPreview(imageUrl, preview)
+        }
+
+        card.addView(TextView(this).apply {
+            text = title
+            textSize = 19f
+            setTextColor(white)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, dp(13), 0, dp(7))
+        })
+
+        val content = item.optString("content")
+        if (content.isNotBlank() && content != "null") {
+            val previewText = if (content.length > 220) {
+                content.take(220).trimEnd() + "…"
+            } else {
+                content
+            }
+
+            card.addView(TextView(this).apply {
+                text = previewText
+                textSize = 14f
+                setTextColor(muted)
+                setLineSpacing(dp(3).toFloat(), 1f)
+                setPadding(0, 0, 0, dp(12))
+            })
+        }
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val edit = Button(this).apply {
+            text = "MODIFIER"
+            isAllCaps = false
+            setTextColor(palette.accentText)
+            background = GradientDrawable().apply {
+                setColor(yellow)
+                cornerRadius = dp(11).toFloat()
+            }
+            setOnClickListener { showForm(item) }
+        }
+
+        val delete = Button(this).apply {
+            text = "SUPPRIMER"
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(palette.error)
+                cornerRadius = dp(11).toFloat()
+            }
+            setOnClickListener { confirmDelete(id) }
+        }
+
+        actions.addView(edit, LinearLayout.LayoutParams(0, dp(46), 1f).apply {
+            marginEnd = dp(6)
+        })
+        actions.addView(delete, LinearLayout.LayoutParams(0, dp(46), 1f).apply {
+            marginStart = dp(6)
+        })
+
+        card.addView(actions)
+        root.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(14)
+        })
+    }
+
+    private fun loadNewsPreview(url: String, target: ImageView) {
+        thread {
+            var connection: java.net.HttpURLConnection? = null
+            try {
+                connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 12000
+                    readTimeout = 15000
+                    instanceFollowRedirects = true
+                    connect()
+                }
+
+                if (connection.responseCode in 200..299 &&
+                    (connection.contentLength <= 0 || connection.contentLength <= 5 * 1024 * 1024)
+                ) {
+                    val bitmap = connection.inputStream.use {
+                        android.graphics.BitmapFactory.decodeStream(it)
+                    }
+
+                    runOnUiThread {
+                        if (bitmap != null && !isFinishing && target.parent != null) {
+                            target.setImageBitmap(bitmap)
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Une image indisponible ne bloque pas l'affichage des actualités.
+            } finally {
+                connection?.disconnect()
+            }
+        }
+    }
+
     private fun button(title: String, action: () -> Unit) {
         val b = Button(this)
         b.text = title
@@ -205,44 +358,51 @@ class AdminDataActivity : Activity() {
                     for (i in 0 until records.length()) {
                         val item = records.getJSONObject(i)
                         val id = item.optString("id")
-                        val title = item.optString("question",
-                            item.optString("title", item.optString("name", item.optString("full_name", "Élément"))))
-                        val card = LinearLayout(this).apply {
-                            orientation = LinearLayout.VERTICAL
-                            setPadding(dp(13), dp(10), dp(13), dp(10))
-                            setBackgroundColor(panel)
-                        }
-                        card.addView(labelView(title, 16f))
-                        val actions = LinearLayout(this).apply {
-                            orientation = LinearLayout.HORIZONTAL
-                        }
-                        val edit = Button(this).apply {
-                            text = "MODIFIER"
-                            isAllCaps = false
-                            setTextColor(palette.text)
-                            background = GradientDrawable().apply {
-                                setColor(palette.surface)
-                                cornerRadius = dp(10).toFloat()
-                                setStroke(dp(1), palette.border)
+                        val title = item.optString(
+                            "question",
+                            item.optString("title", item.optString("name", item.optString("full_name", "Élément")))
+                        )
+
+                        if (module == "news") {
+                            addNewsCard(item, id, title)
+                        } else {
+                            val card = LinearLayout(this).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(13), dp(10), dp(13), dp(10))
+                                setBackgroundColor(panel)
                             }
-                            setOnClickListener { showForm(item) }
-                        }
-                        val delete = Button(this).apply {
-                            text = "SUPPRIMER"
-                            isAllCaps = false
-                            setTextColor(Color.WHITE)
-                            background = GradientDrawable().apply {
-                                setColor(palette.error)
-                                cornerRadius = dp(10).toFloat()
+                            card.addView(labelView(title, 16f))
+                            val actions = LinearLayout(this).apply {
+                                orientation = LinearLayout.HORIZONTAL
                             }
-                            setOnClickListener { confirmDelete(id) }
+                            val edit = Button(this).apply {
+                                text = "MODIFIER"
+                                isAllCaps = false
+                                setTextColor(palette.text)
+                                background = GradientDrawable().apply {
+                                    setColor(palette.surface)
+                                    cornerRadius = dp(10).toFloat()
+                                    setStroke(dp(1), palette.border)
+                                }
+                                setOnClickListener { showForm(item) }
+                            }
+                            val delete = Button(this).apply {
+                                text = "SUPPRIMER"
+                                isAllCaps = false
+                                setTextColor(Color.WHITE)
+                                background = GradientDrawable().apply {
+                                    setColor(palette.error)
+                                    cornerRadius = dp(10).toFloat()
+                                }
+                                setOnClickListener { confirmDelete(id) }
+                            }
+                            actions.addView(edit, LinearLayout.LayoutParams(0, -2, 1f))
+                            actions.addView(delete, LinearLayout.LayoutParams(0, -2, 1f))
+                            card.addView(actions)
+                            root.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                                bottomMargin = dp(10)
+                            })
                         }
-                        actions.addView(edit, LinearLayout.LayoutParams(0, -2, 1f))
-                        actions.addView(delete, LinearLayout.LayoutParams(0, -2, 1f))
-                        card.addView(actions)
-                        root.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
-                            bottomMargin = dp(10)
-                        })
                     }
                 }
             } catch (e: Exception) {
