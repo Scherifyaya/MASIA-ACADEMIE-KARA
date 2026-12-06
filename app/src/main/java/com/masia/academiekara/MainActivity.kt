@@ -1,7 +1,9 @@
 package com.masia.academiekara
 
 import android.app.Activity
+import android.app.DownloadManager
 import android.os.Bundle
+import android.os.Environment
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -721,6 +723,8 @@ class MainActivity : Activity() {
             card.addView(category)
         }
 
+        addMediaDownloadButton(card, item)
+
         if (isVideo) {
             addVideoLikeControls(card, item)
         }
@@ -729,6 +733,88 @@ class MainActivity : Activity() {
             card,
             LinearLayout.LayoutParams(-1, -2).apply {
                 bottomMargin = dp(14)
+            }
+        )
+    }
+
+    private fun addMediaDownloadButton(
+        card: LinearLayout,
+        item: AcademyMedia
+    ) {
+        val button = label("⬇  TÉLÉCHARGER", 14f, yellow, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = background(palette.surface, 22, palette.border)
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Télécharger ${item.title}"
+        }
+
+        button.setOnClickListener {
+            try {
+                val mediaUrl = item.mediaUrl.trim()
+
+                if (!SupabaseMedia.isGalleryMediaUrl(mediaUrl)) {
+                    throw Exception("Téléchargement refusé : fichier public non reconnu.")
+                }
+
+                val extension = mediaUrl
+                    .substringBefore('?')
+                    .substringAfterLast('.')
+                    .lowercase()
+
+                val safeTitle = item.title
+                    .replace(Regex("[^A-Za-z0-9._-]+"), "_")
+                    .trim('_')
+                    .take(60)
+                    .ifBlank { "masia_media" }
+
+                val safeId = item.id.replace(
+                    Regex("[^A-Za-z0-9_-]"),
+                    ""
+                ).take(40)
+
+                val fileName = "$safeTitle-$safeId.$extension"
+
+                val manager = getSystemService(DOWNLOAD_SERVICE) as? DownloadManager
+                    ?: throw Exception("Service de téléchargement indisponible.")
+
+                val request = DownloadManager.Request(Uri.parse(mediaUrl)).apply {
+                    setTitle("MASIA • $safeTitle")
+                    setDescription("Téléchargement depuis MASIA ACADÉMIE KARA")
+                    setNotificationVisibility(
+                        DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                    )
+                    setDestinationInExternalPublicDir(
+                        Environment.DIRECTORY_DOWNLOADS,
+                        fileName
+                    )
+                    allowScanningByMediaScanner()
+                    setAllowedOverMetered(true)
+                    setAllowedOverRoaming(false)
+                }
+
+                manager.enqueue(request)
+
+                Toast.makeText(
+                    this,
+                    "Téléchargement lancé. Suivez sa progression dans les notifications.",
+                    Toast.LENGTH_LONG
+                ).show()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this,
+                    e.message ?: "Impossible de lancer le téléchargement.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+        card.addView(
+            button,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(12)
             }
         )
     }
