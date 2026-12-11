@@ -1,0 +1,66 @@
+name: MASIA Flutter APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'masia_flutter/**'
+      - '.github/workflows/flutter-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Télécharger le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Installer Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Générer le projet Android Flutter
+        run: |
+          BUILD_DIR="$RUNNER_TEMP/masia_flutter_build"
+          flutter create \
+            --platforms=android \
+            --org com.masia \
+            --project-name masia_academie_kara \
+            "$BUILD_DIR"
+
+          rm -rf "$BUILD_DIR/lib"
+          cp -R masia_flutter/lib "$BUILD_DIR/lib"
+          cp masia_flutter/pubspec.yaml "$BUILD_DIR/pubspec.yaml"
+          cp -R masia_flutter/assets "$BUILD_DIR/assets"
+
+          sed -i 's/android:label="masia_academie_kara"/android:label="MASIA ACADÉMIE KARA"/' \
+            "$BUILD_DIR/android/app/src/main/AndroidManifest.xml"
+
+          echo "BUILD_DIR=$BUILD_DIR" >> "$GITHUB_ENV"
+
+      - name: Installer les dépendances
+        working-directory: ${{ runner.temp }}/masia_flutter_build
+        run: flutter pub get
+
+      - name: Compiler APK de test
+        working-directory: ${{ runner.temp }}/masia_flutter_build
+        run: flutter build apk --debug
+
+      - name: Publier l'APK de test
+        uses: actions/upload-artifact@v4
+        with:
+          name: MASIA-FLUTTER-DEBUG
+          path: ${{ runner.temp }}/masia_flutter_build/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
